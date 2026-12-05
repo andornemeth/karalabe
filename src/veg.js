@@ -63,8 +63,8 @@ const cached = fn => { let c = null; return () => c || (c = fn()); };
 
 // n: how many bite-sized pieces one vegetable should give; cook: seconds until such a piece is tender
 export const VEGS = {
-  carrot: { id: 'carrot', name: 'Sárgarépa', task: '8 karika', n: 8, cook: 60, shape: carrotS.shape, faces: cached(() => surf(carrotS.f, 40, 28)) },
-  parsley: { id: 'parsley', name: 'Petrezselyemgyökér', task: '6 karika', n: 6, cook: 50, shape: parsleyS.shape, faces: cached(() => surf(parsleyS.f, 40, 28)) },
-  potato: { id: 'potato', name: 'Krumpli', task: '8 kocka', n: 8, cook: 35, shape: potatoS.shape, faces: cached(() => surf(potatoS.f, 30, 44)) },
-  kohlrabi: { id: 'kohlrabi', name: 'Karalábé', task: '12 falat', n: 12, cook: 25, shape: shapeS, faces: cached(() => surf(kohlrabiF, 38, 60)) },
+  carrot: { id: 'carrot', name: 'Sárgarépa', short: 'Répa', task: '8 karika', n: 8, cook: 60, shape: carrotS.shape, faces: cached(() => surf(carrotS.f, 40, 28)) },
+  parsley: { id: 'parsley', name: 'Petrezselyemgyökér', short: 'Gyökér', task: '6 karika', n: 6, cook: 50, shape: parsleyS.shape, faces: cached(() => surf(parsleyS.f, 40, 28)) },
+  potato: { id: 'potato', name: 'Krumpli', short: 'Krumpli', task: '8 kocka', n: 8, cook: 35, shape: potatoS.shape, faces: cached(() => surf(potatoS.f, 30, 44)) },
+  kohlrabi: { id: 'kohlrabi', name: 'Karalábé', short: 'Karalábé', task: '12 falat', n: 12, cook: 25, shape: shapeS, faces: cached(() => surf(kohlrabiF, 38, 60)) },
 };

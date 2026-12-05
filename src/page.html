@@ -100,15 +100,46 @@ button.primary:hover { filter: brightness(1.08); }
 #shelf button.used { border-color: var(--leaf); color: var(--leaf); }
 #shelf button:disabled { cursor: default; opacity: 0.75; }
 #shelf .taste { border-color: var(--honey); color: var(--honey); margin-left: auto; }
-#toast { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); max-width: min(34rem, calc(100% - 32px)); background: rgba(28,21,15,.94); border: 1px solid var(--honey);
+#toast { position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%); max-width: min(34rem, calc(100% - 32px)); background: rgba(28,21,15,.94); border: 1px solid var(--honey);
   border-radius: 12px; padding: 9px 14px; text-align: center; text-wrap: balance; box-shadow: 0 10px 30px rgba(0,0,0,.45); pointer-events: none; }
 #app.served #top { display: none; }
 #step { color: var(--honey); font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
 #app.ladle #recipe, #app.ladle #stats, #app.ladle #shelf button:not(#sParsley), #app.ladle #lvlTask, #app.ladle #lvlHint { display: none; }
 #cupBox b { color: var(--honey); }
 #cupBox b span { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
-#cupSet { display: block; width: 5.6rem; margin: 2px 0; accent-color: var(--honey); }
-@media (max-width: 700px) { #toast { top: auto; bottom: 200px; } #app.soup #btnL, #app.soup #btnR, #app.soup #btnSound { display: none; } }
+#cupSet { flex: 1; min-width: 4.5rem; width: 4.5rem; margin: 0; accent-color: var(--honey); }
+/* soup mode: slim HUD so the pot and the board stay visible */
+#app.soup #top { flex-direction: column; align-items: stretch; gap: 6px; max-width: 31rem; padding-block: 10px 0; }
+#app.soup #lvlName, #app.soup #lvlTask, #app.soup #lvlHint, #app.soup #stats .stat:nth-last-child(-n+2) { display: none; }
+#app.soup #task { max-width: none; padding: 8px 10px; }
+#app.soup #step { margin: 0; }
+#app.soup #recipe { display: flex; gap: 5px; margin-top: 6px; }
+#app.soup #recipe li { flex: 1 1 0; min-width: 0; }
+#app.soup .rec { display: block; position: relative; padding: 4px 2px 8px; font-size: 0.8rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+#app.soup .rec.board { color: var(--cream); }
+#app.soup .rec.pot { color: var(--honey); }
+.seg { position: absolute; left: 7px; right: 7px; bottom: 3px; height: 3px; display: flex; border-radius: 2px; overflow: hidden; }
+.seg i { flex: 0 0 0; height: 100%; }
+.seg i:nth-child(1) { background: #c9bda6; } .seg i:nth-child(2) { background: var(--leaf); } .seg i:nth-child(3) { background: #e2603a; }
+#app.soup #stats { align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 3px 10px; backdrop-filter: blur(6px); }
+#app.soup .stat { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; min-width: 0; backdrop-filter: none; }
+#app.soup .stat b { font-size: 1rem; }
+#app.soup .stat span { font-size: 0.62rem; white-space: nowrap; }
+#app.soup #cupBox { flex: 1; }
+#app.soup .stat .meter { width: 2.8rem; }
+#app.soup #shelf button { padding: 6px 10px; font-size: 0.8rem; }
+#btnMore { display: none; }
+#app.soup #btnMore { display: block; }
+#app.soup #moreMenu { display: none; position: absolute; right: 16px; bottom: calc(100% + 6px); flex-direction: column; align-items: stretch; background: rgba(28,21,15,.96); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+#app.soup #moreMenu.open { display: flex; }
+#app.soup #moreMenu #btnSound { display: block; }
+@media (max-width: 700px) { #app.soup #bottom { gap: 8px; } #app.soup .tools button { padding: 8px 11px; } }
+#app.soup #top { box-sizing: border-box; width: 100%; }
+#app.soup #task { width: auto; }
+#app.soup #stats { min-width: 0; flex-shrink: 1; }
+@media (max-width: 480px) { #app.soup #stats { gap: 9px; } #app.soup #timeBox { display: none; } #cupSet { min-width: 3.5rem; } }
+@media (max-width: 350px) { #app.soup #sedBox span { display: none; } }
+@media (max-width: 700px) { #toast { bottom: 150px; } #app.soup #btnL, #app.soup #btnR, #app.soup #btnSound { display: none; } }
 @media (prefers-reduced-motion: reduce) { .pct { transition: none; } }
 </style>
 
@@ -127,7 +158,7 @@ button.primary:hover { filter: brightness(1.08); }
       <ul id="recipe" hidden></ul>
     </div>
     <div id="stats">
-      <div class="stat" id="cupBox" hidden><b><span id="cupNow">30</span>°</b><input type="range" id="cupSet" min="30" max="90" step="5" value="30" aria-label="Csészemelegítő hőfoka"><span>csészék: <span id="cupSetLbl">30</span> °C</span></div>
+      <div class="stat" id="cupBox" hidden title="Csészemelegítő: most ennyi fokos, a csúszkával állítod a célt"><span>csészék</span><b><span id="cupNow">30</span>°</b><input type="range" id="cupSet" min="30" max="90" step="5" value="30" aria-label="Csészemelegítő hőfoka"><span>cél <span id="cupSetLbl">30</span>°</span></div>
       <div class="stat" id="sedBox" hidden><b class="meter"><i id="sedBar"></i></b><span>leülepedés</span></div>
       <div class="stat" id="timeBox" hidden><b id="time">0</b><span>mp</span></div>
       <div class="stat"><b id="goal">1</b><span>darab</span></div>
@@ -148,10 +179,11 @@ button.primary:hover { filter: brightness(1.08); }
       <button id="btnView">Nézet: Ferdén</button>
     </div>
     <div class="tools" id="soupTools" hidden>
-      <button id="btnPot" class="primary">Mehet a fazékba</button>
+      <button id="btnPot" class="primary">Fazékba</button>
       <button id="btnServe">Tálalás</button>
+      <button id="btnMore" aria-label="További gombok">⋯</button>
     </div>
-    <div class="tools">
+    <div class="tools" id="moreMenu">
       <button id="btnSound" aria-pressed="true">Hang: be</button>
       <button id="btnRetry">Újra</button>
       <button id="btnMenu">Szintek</button>

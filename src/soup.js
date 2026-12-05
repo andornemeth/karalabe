@@ -95,7 +95,7 @@ function soupReset() {
   potGroup.visible = false; spoon.visible = false; ladle.visible = false;
   cupsReset(); seasonReset();
   clearTimeout(soup.toastT); $('toast').hidden = true;
-  $('app').classList.remove('soup', 'served', 'ladle'); $('step').hidden = true; soup.askAt = 0;
+  $('app').classList.remove('soup', 'served', 'ladle'); $('step').hidden = true; $('moreMenu').classList.remove('open'); soup.askAt = 0;
   for (const id of ['recipe', 'soupTools', 'sedBox', 'cupBox', 'shelf']) $(id).hidden = true;
 }
 function startSoup() {
@@ -110,7 +110,7 @@ function startSoup() {
   $('lvlName').textContent = SOUP.name;
   $('lvlTask').textContent = 'Vágd fel a zöldségeket, tedd a fazékba, fűszerezd, kavard meg, és merd ki meleg csészékbe.';
   $('lvlHint').textContent = 'A nagy darab lassabban puhul. 70 °C fölött a csésze továbbfőzi, amit belemersz.';
-  $('recipe').innerHTML = RECIPE.map(id => `<li><button class="rec" id="rec-${id}" data-id="${id}"><b>${VEGS[id].name}</b><span></span></button></li>`).join('');
+  $('recipe').innerHTML = RECIPE.map(id => `<li><button class="rec" id="rec-${id}" data-id="${id}">${VEGS[id].short}<span class="seg"><i></i><i></i><i></i></span></button></li>`).join('');
   $('recipe').querySelectorAll('button').forEach(b => { b.onclick = () => pickVeg(b.dataset.id); });
   setView(1, true);
   loadVeg(RECIPE[0]);
@@ -206,7 +206,7 @@ function guideText() {   // always says what the next step is
   if (soup.cur) {
     const v = VEGS[soup.cur];
     if (pieces.length <= 1) return `Vágás: húzd át az ujjad a deszkán a zöldségen. Cél: ${v.task}.`;
-    return `${pieces.length} darab van a deszkán (cél: ${v.task}). Vágj tovább, vagy nyomd meg: Mehet a fazékba.`;
+    return `${pieces.length} darab van a deszkán (cél: ${v.task}). Vágj tovább, vagy nyomd meg: Fazékba.`;
   }
   if (RECIPE.some(id => soup.state[id] === 'todo')) return 'Jön a következő zöldség…';
   return 'Minden a fazékban van. Kavard körkörös húzással, fűszerezz, állítsd be a csészék hőfokát, kóstolj. Ha megpuhult: Tálalás.';
@@ -221,7 +221,9 @@ function soupHud(force) {
     const b = $('rec-' + id); if (!b) continue;
     const st = soup.state[id], n = soupCounts(id);
     b.className = 'rec ' + st;
-    b.lastChild.textContent = st === 'todo' ? (soup.phase === 'cook' ? VEGS[id].task : 'kimaradt') : st === 'board' ? `${VEGS[id].task} · a deszkán` : `${n[0]} nyers · ${n[1]} jó · ${n[2]} szétfőtt`;
+    const txt = st === 'todo' ? (soup.phase === 'cook' ? VEGS[id].task : 'kimaradt') : st === 'board' ? `${VEGS[id].task} · a deszkán` : `${n[0]} nyers · ${n[1]} jó · ${n[2]} szétfőtt`;
+    b.title = `${VEGS[id].name}: ${txt}`; b.setAttribute('aria-label', b.title);
+    for (let k = 0; k < 3; k++) b.lastChild.children[k].style.flexGrow = st === 'pot' ? n[k] : 0;
   }
 }
 function soupUpdate(dt, now) {
@@ -348,4 +350,6 @@ function finishSoup() {
 }
 $('btnPot').onclick = toPot;
 $('btnServe').onclick = serve;
+$('btnMore').onclick = () => $('moreMenu').classList.toggle('open');
+$('moreMenu').addEventListener('click', () => $('moreMenu').classList.remove('open'));
 $('btnSoup').onclick = () => { ac(); startSoup(); };
