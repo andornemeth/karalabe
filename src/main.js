@@ -725,15 +725,9 @@ $('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent 
 $('btnAgain').onclick = restart;
 $('btnNext').onclick = () => loadLevel(Math.min(LEVELS.length - 1, game.li + 1));
 $('btnResMenu').onclick = $('btnMenu').onclick;
-$('btnStart').onclick = () => { ac(); let i = LEVELS.findIndex(l => l.type !== 'free' && !best[l.id]); loadLevel(i < 0 ? 0 : i); };
+const RANKS = ['', 'Kukta', 'Szakács', 'Mesterszakács'];
 function renderDots() {
-  $('levels').innerHTML = LEVELS.map((l, i) => {
-    const b = best[l.id];
-    const st = l.type === 'free' ? 'gyakorlás' : b ? '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars) + ` · ${b.score}` : 'még nincs eredmény';
-    return `<button class="lvl" id="lvl-${l.id}" data-i="${i}"><b>${i + 1}. ${l.name}</b><span>${st}</span></button>`;
-  }).join('');
-  const sb = best.leves; $('soupBest').textContent = sb ? ` ${'★'.repeat(sb.stars)}${'☆'.repeat(3 - sb.stars)}` : '';
-  $('levels').querySelectorAll('button').forEach(b => { b.onclick = () => { ac(); loadLevel(+b.dataset.i); }; });
+  const sb = best.leves; $('soupBest').textContent = sb ? `Eddigi legjobb: ${RANKS[sb.stars]} · ${sb.score} pont` : '';
 }
 
 // ---------- loop ----------

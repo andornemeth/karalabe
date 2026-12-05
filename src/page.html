@@ -1,4 +1,4 @@
-<title>Karalábé Szeletelő</title>
+<title>Leves Szimulátor</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap">
 <style>
@@ -129,6 +129,15 @@ button.primary:hover { filter: brightness(1.08); }
 #app.soup .stat .meter { width: 2.8rem; }
 #app.soup #shelf button { padding: 6px 10px; font-size: 0.8rem; }
 #app.soup.ladle #recipe { display: none; }
+#stages { list-style: none; margin: 0 0 5px; padding: 0; display: flex; gap: 6px; font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+#stages li + li::before { content: "›"; margin-right: 6px; color: var(--muted); }
+#stages li.on { color: var(--honey); font-weight: 700; }
+#stages li.done { color: var(--leaf); }
+#slowNote, #soupBest { margin: 0; color: var(--muted); font-size: 0.87rem; }
+#soupBest { color: var(--honey); } #soupBest:empty { display: none; }
+#resRows li.guest { display: block; }
+#resRows li.guest b i { font-style: normal; color: var(--honey); letter-spacing: 1px; margin-left: 6px; }
+#resRows li.guest span { display: block; color: var(--cream); font-size: 0.9rem; }
 #btnMore { display: none; }
 #app.soup #btnMore { display: block; }
 #app.soup #moreMenu { display: none; position: absolute; right: 16px; bottom: calc(100% + 6px); flex-direction: column; align-items: stretch; background: rgba(28,21,15,.96); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
@@ -152,7 +161,8 @@ button.primary:hover { filter: brightness(1.08); }
 
   <div class="bar" id="top">
     <div id="task">
-      <h2 id="lvlName">Karalábé Szeletelő</h2>
+      <h2 id="lvlName">Leves Szimulátor</h2>
+      <ol id="stages" hidden><li>Vágás</li><li>Főzés</li><li>Kimerés</li><li>Vendégek</li></ol>
       <p id="step" hidden></p>
       <p id="lvlTask"></p>
       <p id="lvlHint"></p>
@@ -187,7 +197,7 @@ button.primary:hover { filter: brightness(1.08); }
     <div class="tools" id="moreMenu">
       <button id="btnSound" aria-pressed="true">Hang: be</button>
       <button id="btnRetry">Újra</button>
-      <button id="btnMenu">Szintek</button>
+      <button id="btnMenu">Főmenü</button>
     </div>
   </div>
 
@@ -199,23 +209,24 @@ button.primary:hover { filter: brightness(1.08); }
     <p id="resText"></p>
     <div class="tools">
       <button id="btnNext" class="primary">Következő szint</button>
-      <button id="btnAgain">Újra</button>
-      <button id="btnResMenu">Szintek</button>
+      <button id="btnAgain">Új leves</button>
+      <button id="btnResMenu">Főmenü</button>
     </div>
   </div>
 
   <div id="menu">
     <div class="inner">
-      <h1>Karalábé <em>Szeletelő</em></h1>
-      <p class="lede">Egy gumó, egy kés, egy vágódeszka. Vágj olyan egyenletesen, ahogy csak tudsz, aztán főzz belőle levest.</p>
-      <ul class="how">
-        <li><b>Vágás:</b> húzz egy vonalat a karalábén át.</li>
-        <li><b>Forgatás:</b> jobb gomb vagy két ujj, illetve a nyilak.</li>
-        <li><b>Megfordítás:</b> koppints egy darabra.</li>
-        <li><b>Leves:</b> koppints a fazékra a bedobáshoz, körözz benne a kavaráshoz, a végén merd ki csészékbe.</li>
-      </ul>
-      <div class="tools"><button id="btnStart" class="primary">Kezdjük</button><button id="btnSoup">Levesfőzés<span id="soupBest"></span></button></div>
-      <div id="levels"></div>
+      <h1>Leves <em>Szimulátor</em></h1>
+      <p class="lede">Négy zöldség, egy fazék, négy vendég. Főzz nekik egy remek zöldséglevest.</p>
+      <ol class="how">
+        <li><b>1. Vágás:</b> húzz vonalat a zöldségen át, a darabok mehetnek a fazékba.</li>
+        <li><b>2. Főzés:</b> körözz a fazékban a kavaráshoz, fűszerezz, kóstolj.</li>
+        <li><b>3. Kimerés:</b> húzd a levest a fazékból a meleg csészékbe.</li>
+        <li><b>4. Vendégek:</b> mind a négyen elmondják, milyen lett a levesük.</li>
+      </ol>
+      <div class="tools"><button id="btnSoup" class="primary">Gyors leves · kb. 3 perc</button><button id="btnSlow">Ráérős leves · kb. 7 perc</button></div>
+      <p id="slowNote">A ráérős levesnél lassabban fő minden, több idő jut a pontos vágásra, és a karalábé nyeleit is neked kell levágnod.</p>
+      <p id="soupBest"></p>
     </div>
   </div>
 </div>

@@ -1,6 +1,6 @@
-# Karalábé Szeletelő
+# Leves Szimulátor
 
-3D böngészős szeletelő játék Three.js-szel: vágd a karalábét egyenlő darabokra a vágódeszkán, vagy főzz zöldséglevest répából, petrezselyemgyökérből, krumpliból és karalábéból.
+3D böngészős levesfőző játék Three.js-szel: vágd fel a répát, a petrezselyemgyökeret, a krumplit és a karalábét, főzd meg, fűszerezd, merd ki meleg csészékbe, és négy vendég megmondja, milyen lett. Két tempó: gyors és ráérős.
 
 - `index.html` – a kész, egyfájlos játék (a Three.js-t CDN-ről tölti be); ezt szolgálja ki a GitHub Pages
 - `artifact.html` – ugyanez dokumentumkeret nélkül, a claude.ai-oldalhoz
