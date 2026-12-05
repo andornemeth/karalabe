@@ -77,6 +77,24 @@ button.primary:hover { filter: brightness(1.08); }
 #resScore { font: 800 1.05rem var(--display); font-variant-numeric: tabular-nums; }
 #resBars { display: flex; gap: 3px; height: 14px; }
 #resBars i { background: var(--cream); border-radius: 3px; border-bottom: 3px solid var(--leaf); min-width: 2px; }
+#resBars:empty, #resRows:empty { display: none; }
+#resRows, #recipe { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+#resRows li { display: flex; justify-content: space-between; gap: 12px; font-size: 0.88rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+#resRows b { color: var(--cream); font-weight: 600; }
+#recipe { margin-top: 8px; }
+.rec { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-radius: 9px; padding: 5px 10px; text-align: left; background: transparent; backdrop-filter: none; }
+.rec b { font-weight: 600; }
+.rec span { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.rec.board { border-color: var(--leaf); }
+.rec.pot { border-style: dashed; cursor: default; }
+.rec.pot b { color: var(--honey); }
+.meter { height: 1.35rem; display: flex !important; align-items: center; }
+.meter i { display: block; height: 8px; border-radius: 4px; background: var(--honey); min-width: 2px; transition: width .25s; }
+.stat .meter { width: 4.6rem; background: linear-gradient(var(--line), var(--line)) center / 100% 8px no-repeat; border-radius: 4px; }
+#sedBox.hot .meter i { background: #e2603a; }
+#soupBest { color: var(--honey); }
+#app.soup #lvlTask { font-size: 0.9rem; }
+@media (max-width: 700px) { #result { bottom: 128px; } #app.soup #stats .stat:nth-last-child(-n+2), #app.served #top { display: none; } #top { flex-wrap: wrap; } #app.soup #lvlTask { display: none; } #app.soup #task { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .pct { transition: none; } }
 </style>
 
@@ -91,8 +109,10 @@ button.primary:hover { filter: brightness(1.08); }
       <h2 id="lvlName">Karalábé Szeletelő</h2>
       <p id="lvlTask"></p>
       <p id="lvlHint"></p>
+      <ul id="recipe" hidden></ul>
     </div>
     <div id="stats">
+      <div class="stat" id="sedBox" hidden><b class="meter"><i id="sedBar"></i></b><span>leülepedés</span></div>
       <div class="stat" id="timeBox" hidden><b id="time">0</b><span>mp</span></div>
       <div class="stat"><b id="goal">1</b><span>darab</span></div>
       <div class="stat"><b id="cuts">0</b><span id="cutsLbl">vágás</span></div>
@@ -105,6 +125,10 @@ button.primary:hover { filter: brightness(1.08); }
       <button id="btnR" aria-label="Kamera forgatása jobbra">⟳</button>
       <button id="btnView">Nézet: Ferdén</button>
     </div>
+    <div class="tools" id="soupTools" hidden>
+      <button id="btnPot" class="primary">Mehet a fazékba</button>
+      <button id="btnServe">Tálalás</button>
+    </div>
     <div class="tools">
       <button id="btnSound" aria-pressed="true">Hang: be</button>
       <button id="btnRetry">Újra</button>
@@ -116,6 +140,7 @@ button.primary:hover { filter: brightness(1.08); }
     <div id="resHead"><h2 id="resTitle"></h2><div id="resStars"></div></div>
     <div id="resScore"></div>
     <div id="resBars" aria-hidden="true"></div>
+    <ul id="resRows"></ul>
     <p id="resText"></p>
     <div class="tools">
       <button id="btnNext" class="primary">Következő szint</button>
@@ -127,13 +152,14 @@ button.primary:hover { filter: brightness(1.08); }
   <div id="menu">
     <div class="inner">
       <h1>Karalábé <em>Szeletelő</em></h1>
-      <p class="lede">Egy gumó, egy kés, egy vágódeszka. Vágj olyan egyenletesen, ahogy csak tudsz.</p>
+      <p class="lede">Egy gumó, egy kés, egy vágódeszka. Vágj olyan egyenletesen, ahogy csak tudsz, aztán főzz belőle levest.</p>
       <ul class="how">
         <li><b>Vágás:</b> húzz egy vonalat a karalábén át.</li>
         <li><b>Forgatás:</b> jobb gomb vagy két ujj, illetve a nyilak.</li>
         <li><b>Megfordítás:</b> koppints egy darabra.</li>
+        <li><b>Leves:</b> koppints a fazékra a bedobáshoz, körözz benne a kavaráshoz.</li>
       </ul>
-      <div><button id="btnStart" class="primary">Kezdjük</button></div>
+      <div class="tools"><button id="btnStart" class="primary">Kezdjük</button><button id="btnSoup">Levesfőzés<span id="soupBest"></span></button></div>
       <div id="levels"></div>
     </div>
   </div>

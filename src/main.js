@@ -15,7 +15,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x15100c);
 scene.fog = new THREE.Fog(0x15100c, 14, 30);
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
-const cam = { az: 0.5, el: 0.62, dist: 9, zoom: 1, tAz: 0.5, tEl: 0.62, target: new V3(0, 0.45, 0) };
+const cam = { az: 0.5, el: 0.62, dist: 9, zoom: 1, tAz: 0.5, tEl: 0.62, target: new V3(0, 0.45, 0), tTarget: new V3(0, 0.45, 0), k: 1, tK: 1 };
 
 function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
@@ -48,7 +48,7 @@ const key = new THREE.DirectionalLight(0xffdfb5, 2.6);
 key.position.set(4.5, 9, 3.5);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-Object.assign(key.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 1, far: 24 });
+Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
 key.shadow.bias = -0.0004; key.shadow.normalBias = 0.025; key.shadow.radius = 5;
 scene.add(key);
 const rim = new THREE.DirectionalLight(0x9fb4d0, 0.5);
@@ -134,7 +134,6 @@ const skinTex = canvasTex(1024, 512, (g, w, h) => {
     g.beginPath(); g.arc(r() * w, h * (0.3 + r() * 0.7), 0.6 + r() * 1.8, 0, 7); g.fill();
   }
 }, true);
-const skinMat = new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.46, envMapIntensity: 0.55 });
 const fleshTex = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
   const r = rnd(9);
@@ -144,52 +143,76 @@ const fleshTex = canvasTex(256, 256, (g, w, h) => {
     g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 1.5);
   }
 }, true);
-const fleshMat = new THREE.MeshStandardMaterial({ map: fleshTex, roughness: 0.38, envMapIntensity: 0.6 });
-fleshMat.onBeforeCompile = sh => {
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vBody;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');
-  sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', `#include <common>
-varying vec3 vBody;
-float kLump(vec3 d){ float phi=atan(d.z,d.x); float sy2=1.0-d.y*d.y;
-  return 1.0+0.03*sin(5.0*phi+0.7)*sy2+0.022*sin(3.0*phi+2.1)*d.y*sy2; }`)
-    .replace('#include <map_fragment>', `#include <map_fragment>
-{ vec3 q=vBody/vec3(${RX.toFixed(4)},${RY.toFixed(4)},${RX.toFixed(4)}); float l=max(length(q),1e-5); float s=l/kLump(q/l);
-  vec3 fc=mix(vec3(0.78,0.79,0.74),vec3(0.97,0.965,0.91),smoothstep(0.1,0.82,s));
-  fc=mix(fc,vec3(0.62,0.78,0.40),smoothstep(0.925,0.985,s));
-  diffuseColor.rgb*=fc; }`);
-};
+// cut surface: colour runs from the core to the edge, with a thin rim under the skin (aS = 1 on the skin)
+function fleshMaterial(inner, outer, rim, r0, tint) {
+  const m = new THREE.MeshStandardMaterial({ map: fleshTex, color: tint, roughness: 0.38, envMapIntensity: 0.6 });
+  const U = { uIn: { value: new THREE.Color(inner) }, uOut: { value: new THREE.Color(outer) }, uRim: { value: new THREE.Color(rim) }, uR0: { value: r0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aS;\nvarying float vS;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = aS;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vS;\nuniform vec3 uIn;\nuniform vec3 uOut;\nuniform vec3 uRim;\nuniform float uR0;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{ vec3 fc=mix(uIn,uOut,smoothstep(0.1,0.82,vS)); fc=mix(fc,uRim,smoothstep(uR0,uR0+0.06,vS)); diffuseColor.rgb*=fc; }`);
+  };
+  m.customProgramCacheKey = () => 'veg-flesh';
+  return m;
+}
+function rootTex(base, dark, light, seed) {
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const r = rnd(seed);
+    for (let i = 0; i < 260; i++) { // growth rings run around the root
+      const y = r() * h, x = r() * w, l = 30 + r() * 160, a = 0.05 + r() * 0.14;
+      g.strokeStyle = r() > 0.4 ? dark.replace('A', a) : light.replace('A', a); g.lineWidth = 0.6 + r() * 1.8;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (r() - 0.5) * 5); g.stroke();
+    }
+    for (let i = 0; i < 90; i++) { g.fillStyle = dark.replace('A', 0.1 + r() * 0.15); g.beginPath(); g.arc(r() * w, r() * h, 0.6 + r() * 1.6, 0, 7); g.fill(); }
+  }, true);
+}
+const potatoTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#c9a56c'; g.fillRect(0, 0, w, h);
+  const r = rnd(17);
+  for (let i = 0; i < 500; i++) { g.fillStyle = r() > 0.5 ? `rgba(120,85,40,${0.04 + r() * 0.08})` : `rgba(235,205,150,${0.04 + r() * 0.08})`; g.beginPath(); g.arc(r() * w, r() * h, 4 + r() * 22, 0, 7); g.fill(); }
+  for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * h; g.fillStyle = 'rgba(80,52,24,0.55)'; g.beginPath(); g.ellipse(x, y, 3 + r() * 3, 1.5 + r() * 2, r() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(90,60,30,${0.1 + r() * 0.2})`; g.fillRect(r() * w, r() * h, 1.2, 1.2); }
+}, true);
+// materials per vegetable in three states: raw, tender, overcooked
+const MATS = {};
+function makeMats(id, tex, rough, inner, outer, rim, r0) {
+  const tints = [0xffffff, 0xffe9b8, 0xb9a47c];
+  MATS[id] = {
+    skin: tints.map(t => new THREE.MeshStandardMaterial({ map: tex, color: t, roughness: rough, envMapIntensity: 0.55 })),
+    flesh: tints.map(t => fleshMaterial(inner, outer, rim, r0, t)),
+  };
+}
+const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b);
+makeMats('kohlrabi', skinTex, 0.46, lin(0.78, 0.79, 0.74), lin(0.97, 0.965, 0.91), lin(0.62, 0.78, 0.40), 0.925);
+makeMats('carrot', rootTex('#e8832a', 'rgba(150,66,8,A)', 'rgba(255,196,120,A)', 31), 0.55, 0xffc257, 0xf58a22, 0xdc6414, 0.9);
+makeMats('parsley', rootTex('#e6d8b2', 'rgba(132,104,58,A)', 'rgba(255,250,232,A)', 37), 0.6, 0xfffdf0, 0xf7f0da, 0xd6c196, 0.92);
+makeMats('potato', potatoTex, 0.7, 0xfbeeae, 0xf4e296, 0x9c7642, 0.95);
 const stalkMat = new THREE.MeshStandardMaterial({ color: 0xa9cb78, roughness: 0.5 });
 const leafMat = new THREE.MeshStandardMaterial({ color: 0x7dab52, roughness: 0.6, side: THREE.DoubleSide });
 
 // ---------- pieces ----------
-const WHOLE = makeKohlrabi();
+const WHOLE = VEGS.kohlrabi.faces();
 const pieces = [];
 let totalVol = 1;
 
-function buildGeometry(faces) {
+function buildGeometry(faces, veg) {
   let nSkin = 0, nFlesh = 0;
   for (const f of faces) { if (f.k === 0) nSkin += f.v.length - 2; else nFlesh += f.v.length; }
   const nT = nSkin + nFlesh;
-  const pos = new Float32Array(nT * 9), nor = new Float32Array(nT * 9), uv = new Float32Array(nT * 6);
-  let o = 0, u = 0;
-  const put = (p, n, s, t) => { pos[o] = p[0]; pos[o + 1] = p[1]; pos[o + 2] = p[2]; nor[o] = n[0]; nor[o + 1] = n[1]; nor[o + 2] = n[2]; o += 3; uv[u++] = s; uv[u++] = t; };
+  const pos = new Float32Array(nT * 9), nor = new Float32Array(nT * 9), uv = new Float32Array(nT * 6), aS = new Float32Array(nT * 3);
+  let o = 0, u = 0, k = 0;
+  const put = (p, nx, ny, nz, s, t, a) => { pos[o] = p[0]; pos[o + 1] = p[1]; pos[o + 2] = p[2]; nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz; o += 3; uv[u++] = s; uv[u++] = t; aS[k++] = a; };
+  const skin = p => { const l = Math.hypot(p[3], p[4], p[5]) || 1; put(p, p[3] / l, p[4] / l, p[5] / l, p[6], p[7], 1); };
   for (const f of faces) {
     if (f.k !== 0) continue;
-    const v = f.v, us = [], vs = [], ns = [];
-    let minU = 9, maxU = -9;
-    for (const p of v) {
-      const l = Math.hypot(p[0] / RX, p[1] / RY, p[2] / RX) || 1;
-      let a = Math.atan2(p[2], p[0]) / (2 * Math.PI); if (a < 0) a += 1;
-      us.push(a); vs.push(Math.acos(Math.max(-1, Math.min(1, p[1] / RY / l))) / Math.PI);
-      ns.push(skinNormal(p[0], p[1], p[2]));
-      minU = Math.min(minU, a); maxU = Math.max(maxU, a);
-    }
-    if (maxU - minU > 0.5) for (let i = 0; i < us.length; i++) if (us[i] < 0.5) us[i] += 1;
-    for (let i = 1; i < v.length - 1; i++) {
-      put(v[0], ns[0], us[0], vs[0]); put(v[i], ns[i], us[i], vs[i]); put(v[i + 1], ns[i + 1], us[i + 1], vs[i + 1]);
-    }
+    const v = f.v;
+    for (let i = 1; i < v.length - 1; i++) { skin(v[0]); skin(v[i]); skin(v[i + 1]); }
   }
   const skinCount = o / 3;
   for (const f of faces) {
@@ -202,34 +225,32 @@ function buildGeometry(faces) {
     if (Math.abs(n[0]) < 0.9) { ux = 0; uy = -n[2]; uz = n[1]; } else { ux = n[2]; uy = 0; uz = -n[0]; }
     const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
     const wx = n[1] * uz - n[2] * uy, wy = n[2] * ux - n[0] * uz, wz = n[0] * uy - n[1] * ux;
-    const U = p => (p[0] * ux + p[1] * uy + p[2] * uz) * 0.9, W = p => (p[0] * wx + p[1] * wy + p[2] * wz) * 0.9;
-    for (let i = 0; i < m; i++) {
-      const a = v[i], b = v[(i + 1) % m];
-      put(c, n, U(c), W(c)); put(a, n, U(a), W(a)); put(b, n, U(b), W(b));
-    }
+    const fl = p => put(p, n[0], n[1], n[2], (p[0] * ux + p[1] * uy + p[2] * uz) * 0.9, (p[0] * wx + p[1] * wy + p[2] * wz) * 0.9, Math.min(1, veg.shape(p[0], p[1], p[2])));
+    for (let i = 0; i < m; i++) { fl(c); fl(v[i]); fl(v[(i + 1) % m]); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
   g.addGroup(0, skinCount, 0); g.addGroup(skinCount, o / 3 - skinCount, 1);
   g.computeBoundingSphere();
   return g;
 }
 
-function makePiece(faces, P, Q) {
+function makePiece(faces, P, Q, veg = VEGS.kohlrabi) {
   const vc = volumeCentroid(faces);
   // sample points for resting / collision
   let n = 0; for (const f of faces) n += f.v.length;
   const stride = Math.max(1, Math.floor(n / 1400));
   const pts = []; let k = 0;
   for (const f of faces) for (const p of f.v) if (k++ % stride === 0) pts.push(p[0], p[1], p[2]);
-  const mesh = new THREE.Mesh(buildGeometry(faces), [skinMat, fleshMat]);
+  const mesh = new THREE.Mesh(buildGeometry(faces, veg), [MATS[veg.id].skin[0], MATS[veg.id].flesh[0]]);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.position.copy(P); mesh.quaternion.copy(Q);
   scene.add(mesh);
   const label = document.createElement('div'); label.className = 'pct'; $('labels').appendChild(label);
-  const piece = { faces, vol: vc.vol, com: new V3(...vc.c), pts: new Float32Array(pts), mesh, stalks: [], anim: null, flip: 0, label, r: 1 };
+  const piece = { faces, veg, vol: vc.vol, com: new V3(...vc.c), pts: new Float32Array(pts), mesh, stalks: [], anim: null, flip: 0, label, r: 1 };
   mesh.userData.piece = piece;
   pieces.push(piece);
   return piece;
@@ -450,6 +471,7 @@ function startFaces(kind) {
   return splitFaces(trimmed, [1, 0, 0], 0)[0];
 }
 function loadLevel(i) {
+  soupReset();
   game.li = i; const L = LEVELS[i];
   clearPieces();
   const faces = startFaces(L.start);
@@ -467,16 +489,16 @@ function loadLevel(i) {
   hud();
 }
 function hud() {
-  const L = LEVELS[game.li];
+  const L = lvl();
   $('cuts').textContent = L.maxCuts === Infinity ? `${game.cuts}` : `${Math.max(0, L.maxCuts - game.cuts)}`;
   $('cutsLbl').textContent = L.maxCuts === Infinity ? 'vágás' : 'vágás maradt';
   $('goal').textContent = L.type === 'equal' ? `${pieces.length} / ${L.n}` : `${pieces.length}`;
-  $('timeBox').hidden = !L.time;
+  $('timeBox').hidden = !L.time && L.type !== 'soup';
   if (L.time) $('time').textContent = Math.ceil(game.timeLeft);
 }
 const pct = v => (v * 100).toFixed(1).replace('.', ',') + ' %';
 function finish(stars, score, title, text) {
-  const L = LEVELS[game.li];
+  const L = lvl();
   game.state = 'result';
   if (stars > 0) {
     const b = best[L.id];
@@ -489,13 +511,14 @@ function finish(stars, score, title, text) {
   $('resScore').textContent = stars > 0 ? `${score} pont` : '';
   const list = pieces.map(p => p.vol / totalVol).sort((a, b) => b - a);
   $('resBars').innerHTML = list.map(f => `<i style="flex:${Math.max(0.02, f)}" title="${pct(f)}"></i>`).join('');
-  $('btnNext').hidden = !(stars > 0 && game.li < LEVELS.length - 1);
+  $('btnNext').hidden = !(stars > 0 && !soup.active && game.li < LEVELS.length - 1);
+  $('resRows').innerHTML = '';
   $('result').hidden = false;
   renderDots();
 }
 function evaluate() {
-  const L = LEVELS[game.li];
-  if (L.type === 'free' || game.state !== 'play') return;
+  const L = lvl();
+  if (L.type === 'free' || L.type === 'soup' || game.state !== 'play') return;
   const left = L.maxCuts - game.cuts;
   if (L.type === 'trim') {
     const big = pieces.reduce((a, b) => (a.vol > b.vol ? a : b));
@@ -572,7 +595,7 @@ function applyCut(n, d, targets) {
     const stalks = p.stalks.slice();
     p.stalks.forEach(s => p.mesh.remove(s));
     removePiece(p, true);
-    const halves = res.map(f => makePiece(f, P, Q));
+    const halves = res.map(f => makePiece(f, P, Q, p.veg));
     for (const s of stalks) {
       const b = s.userData.base, side = nb.x * b.x + nb.y * b.y + nb.z * b.z - (d - n.dot(P)) > 0 ? 0 : 1;
       halves[side].mesh.add(s); halves[side].stalks.push(s);
@@ -636,15 +659,16 @@ canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) {
-    drag = null; guide.style.opacity = 0;
+    drag = null; guide.style.opacity = 0; stirCancel();
     const [a, b] = [...ptrs.values()];
     orbit = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
   } else if (e.button === 2 || e.shiftKey) orbit = { cx: e.clientX, cy: e.clientY, d: 0 };
-  else if (ptrs.size === 1) drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now() };
+  else if (ptrs.size === 1) { if (!stirStart(e)) drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now() }; }
 });
 canvas.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (soup.stir) { stirMove(e); return; }
   if (orbit) {
     const v = [...ptrs.values()];
     const cx = v.reduce((s, p) => s + p.x, 0) / v.length, cy = v.reduce((s, p) => s + p.y, 0) / v.length;
@@ -659,6 +683,7 @@ canvas.addEventListener('pointermove', e => {
 function endPtr(e) {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
+  if (soup.stir) { stirEnd(e); return; }
   if (orbit) { if (ptrs.size === 0) orbit = null; else { const p = [...ptrs.values()][0]; orbit = { cx: p.x, cy: p.y, d: 0 }; } return; }
   if (!drag) return;
   const len = Math.hypot(drag.x - drag.x0, drag.y - drag.y0);
@@ -674,24 +699,30 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') cam.tAz -= 0.3; else if (e.key === 'ArrowRight') cam.tAz += 0.3;
   else if (e.key === 'ArrowUp') cam.tEl = Math.min(1.5, cam.tEl + 0.15); else if (e.key === 'ArrowDown') cam.tEl = Math.max(0.03, cam.tEl - 0.15);
-  else if (e.key === 'r' || e.key === 'R') { if (game.state !== 'menu') loadLevel(game.li); }
+  else if (e.key === 'r' || e.key === 'R') { if (game.state !== 'menu') restart(); }
   else return;
   if (e.key.startsWith('Arrow')) e.preventDefault();
 });
-const VIEWS = [['Oldalról', 0.07], ['Ferdén', 0.62], ['Felülről', 1.5]];
+const VIEWS = [['Oldalról', 0.07], ['Ferdén', 0.62], ['Felülről', 1.5], ['Fazék', 0.95]];
 let viewI = 1;
 function setView(i, snap) {
-  viewI = i; cam.tEl = VIEWS[i][1];
-  if (snap) { cam.tAz = i === 0 ? 0.25 : 0.5; }
-  $('btnView').textContent = `Nézet: ${VIEWS[i][0]}`;
+  const S = soup.active, pot = S && i === 3;
+  viewI = S ? i % 4 : i % 3;
+  cam.tEl = S && viewI === 1 ? 0.74 : VIEWS[viewI][1];
+  if (pot) { cam.tTarget.set(POT.x, 1.0, POT.z); cam.tK = 0.8; }
+  else if (S) { cam.tTarget.set(0.4, 0.5, camera.aspect < 1 ? -2.2 : -1.7); cam.tK = camera.aspect < 1 ? 1 : 1.4; }
+  else { cam.tTarget.set(0, 0.45, 0); cam.tK = 1; }
+  if (snap) { cam.tAz = viewI === 0 ? 0.25 : 0.5; }
+  $('btnView').textContent = `Nézet: ${VIEWS[viewI][0]}`;
 }
-$('btnView').onclick = () => setView((viewI + 1) % 3);
+const restart = () => (soup.active ? startSoup() : loadLevel(game.li));
+$('btnView').onclick = () => setView((viewI + 1) % (soup.active ? 4 : 3));
 $('btnL').onclick = () => { cam.tAz -= Math.PI / 4; };
 $('btnR').onclick = () => { cam.tAz += Math.PI / 4; };
-$('btnRetry').onclick = () => loadLevel(game.li);
-$('btnMenu').onclick = () => { game.state = 'menu'; $('result').hidden = true; $('menu').hidden = false; $('app').classList.add('menu'); renderDots(); };
+$('btnRetry').onclick = restart;
+$('btnMenu').onclick = () => { soupReset(); setView(1); game.state = 'menu'; $('result').hidden = true; $('menu').hidden = false; $('app').classList.add('menu'); renderDots(); };
 $('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent = audio.on ? 'Hang: be' : 'Hang: ki'; $('btnSound').setAttribute('aria-pressed', audio.on); };
-$('btnAgain').onclick = () => loadLevel(game.li);
+$('btnAgain').onclick = restart;
 $('btnNext').onclick = () => loadLevel(Math.min(LEVELS.length - 1, game.li + 1));
 $('btnResMenu').onclick = $('btnMenu').onclick;
 $('btnStart').onclick = () => { ac(); let i = LEVELS.findIndex(l => l.type !== 'free' && !best[l.id]); loadLevel(i < 0 ? 0 : i); };
@@ -701,6 +732,7 @@ function renderDots() {
     const st = l.type === 'free' ? 'gyakorlás' : b ? '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars) + ` · ${b.score}` : 'még nincs eredmény';
     return `<button class="lvl" id="lvl-${l.id}" data-i="${i}"><b>${i + 1}. ${l.name}</b><span>${st}</span></button>`;
   }).join('');
+  const sb = best.leves; $('soupBest').textContent = sb ? ` ${'★'.repeat(sb.stars)}${'☆'.repeat(3 - sb.stars)}` : '';
   $('levels').querySelectorAll('button').forEach(b => { b.onclick = () => { ac(); loadLevel(+b.dataset.i); }; });
 }
 
@@ -724,8 +756,10 @@ function frame(now) {
   // camera
   const k = reduced ? 1 : 1 - Math.pow(0.0015, dt);
   cam.az += (cam.tAz - cam.az) * k; cam.el += (cam.tEl - cam.el) * k;
+  cam.target.lerp(cam.tTarget, k); cam.k += (cam.tK - cam.k) * k;
   if (game.state === 'menu' && !reduced) cam.tAz += dt * 0.12;
-  const D = cam.dist * cam.zoom;
+  const D = cam.dist * cam.zoom * cam.k;
+  scene.fog.near = D + 5; scene.fog.far = D + 21;
   camera.position.set(cam.target.x + D * Math.cos(cam.el) * Math.sin(cam.az), cam.target.y + D * Math.sin(cam.el), cam.target.z + D * Math.cos(cam.el) * Math.cos(cam.az));
   camera.lookAt(cam.target);
   // pieces
@@ -763,7 +797,7 @@ function frame(now) {
   }
   dropGeo.attributes.position.needsUpdate = true;
   // game clock
-  const L = LEVELS[game.li];
+  const L = lvl();
   if (game.state === 'play') {
     if (L.time) {
       game.timeLeft = Math.max(0, L.time - (now - game.t0) / 1000); $('time').textContent = Math.ceil(game.timeLeft);
@@ -771,6 +805,7 @@ function frame(now) {
     }
     if (game.evalAt && now >= game.evalAt) { game.evalAt = 0; evaluate(); }
   }
+  soupUpdate(dt, now);
   renderer.render(scene, camera);
   // labels
   const show = game.state !== 'menu' && pieces.length > 1 && (L.type === 'free' || game.state === 'result' || now < game.labelsUntil);
@@ -785,12 +820,3 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// attract scene behind the menu: a whole kohlrabi with its stalks
-{
-  const p = makePiece(WHOLE, new V3(0, 0, 0), new Q4());
-  p.mesh.position.y = -minY(p, p.mesh.quaternion); addStalks(p); totalVol = p.vol;
-}
-renderDots();
-$('boot').hidden = true;
-window.__game = { camera, game, pieces, cutScreen, loadLevel, flipPiece, cam, LEVELS, get totalVol() { return totalVol; } };
-requestAnimationFrame(frame);

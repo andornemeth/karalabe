@@ -1,5 +1,5 @@
 // ---- slicer: convex-ish polyhedron model of the kohlrabi and plane cutting ----
-// A solid is a list of faces: { v: [[x,y,z],...] (CCW seen from outside), k: 0 skin | 1 flesh, n: flat normal for flesh }
+// A vertex is [x,y,z, nx,ny,nz, u,v]. A solid is a list of faces: { v: [vertex,...] (CCW seen from outside), k: 0 skin | 1 flesh, n: flat normal for flesh }
 // All coordinates are in the "body" frame of the original, uncut kohlrabi.
 
 export const RX = 1.0, RY = 0.84;
@@ -14,45 +14,6 @@ export function shapeS(x, y, z) {
   const qx = x / RX, qy = y / RY, qz = z / RX;
   const l = Math.hypot(qx, qy, qz) || 1e-9;
   return l / lump(qx / l, qy / l, qz / l);
-}
-
-export function skinNormal(x, y, z) {
-  const e = 1e-3;
-  const gx = shapeS(x + e, y, z) - shapeS(x - e, y, z);
-  const gy = shapeS(x, y + e, z) - shapeS(x, y - e, z);
-  const gz = shapeS(x, y, z + e) - shapeS(x, y, z - e);
-  const l = Math.hypot(gx, gy, gz) || 1;
-  return [gx / l, gy / l, gz / l];
-}
-
-export function makeKohlrabi(seg = 60, rings = 38) {
-  const P = [];
-  for (let i = 0; i <= rings; i++) {
-    const th = Math.PI * i / rings, row = [];
-    for (let j = 0; j < seg; j++) {
-      const ph = 2 * Math.PI * j / seg;
-      const dx = Math.sin(th) * Math.cos(ph), dy = Math.cos(th), dz = Math.sin(th) * Math.sin(ph);
-      const r = lump(dx, dy, dz);
-      row.push([RX * dx * r, RY * dy * r, RX * dz * r]);
-    }
-    P.push(row);
-  }
-  const faces = [];
-  const add = (a, b, c) => {
-    // skip degenerate (pole) triangles, orient outward
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    if (nx * nx + ny * ny + nz * nz < 1e-14) return;
-    const o = nx * (a[0] + b[0] + c[0]) + ny * (a[1] + b[1] + c[1]) + nz * (a[2] + b[2] + c[2]);
-    faces.push({ v: o > 0 ? [a, b, c] : [a, c, b], k: 0, n: null });
-  };
-  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
-    const j2 = (j + 1) % seg;
-    const a = P[i][j], b = P[i + 1][j], c = P[i + 1][j2], d = P[i][j2];
-    add(a, b, c); add(a, c, d);
-  }
-  return faces;
 }
 
 // Split by plane n·x = d. Returns [positiveSide, negativeSide] or null if the plane misses.
@@ -76,7 +37,8 @@ export function splitFaces(faces, n, d) {
       (ds[i] > 0 ? pa : pb).push(vi);
       if ((ds[i] > 0) !== (ds[j] > 0)) {
         const t = ds[i] / (ds[i] - ds[j]);
-        const p = [vi[0] + (vj[0] - vi[0]) * t, vi[1] + (vj[1] - vi[1]) * t, vi[2] + (vj[2] - vi[2]) * t];
+        const p = new Array(vi.length);
+        for (let c = 0; c < vi.length; c++) p[c] = vi[c] + (vj[c] - vi[c]) * t; // position, normal and uv
         pa.push(p); pb.push(p); cut.push(p);
       }
     }
