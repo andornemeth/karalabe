@@ -1,0 +1,145 @@
+<title>Karalábé Szeletelő</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap">
+<style>
+/* Layout: one full-screen kitchen scene; task card top left, counters top right, tools along the bottom. Single evening look by choice. */
+:root {
+  color-scheme: dark;
+  --night: #15100c;        /* the dark kitchen behind the table */
+  --panel: rgba(28, 21, 15, 0.84);
+  --line: rgba(240, 222, 190, 0.16);
+  --cream: #f3ead9;        /* cut flesh */
+  --muted: #b9aa92;
+  --leaf: #b9d67c;         /* kohlrabi skin green, the accent */
+  --leaf-ink: #1c2a08;
+  --honey: #e2a94f;        /* table wood, used for stars */
+  --display: "Bricolage Grotesque", "Trebuchet MS", "Segoe UI", sans-serif;
+  --body: "Figtree", "Segoe UI", system-ui, sans-serif;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--night); color: var(--cream); font-family: var(--body); font-size: 15px; line-height: 1.4; overflow: hidden; }
+#app { position: relative; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+#overlay, #labels { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#guide { stroke: var(--cream); stroke-width: 2.5; stroke-dasharray: 9 7; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.pct { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: 99px; background: rgba(20, 15, 10, 0.78); color: var(--cream);
+  font: 600 13px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; transition: opacity .25s; will-change: transform; }
+#boot { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+
+.bar { position: absolute; left: 0; right: 0; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; pointer-events: none;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar > * { pointer-events: auto; }
+#top { top: 0; padding-block: 14px 0; }
+#bottom { bottom: 0; padding-block: 0 14px; align-items: flex-end; flex-wrap: wrap; }
+#task { max-width: 26rem; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; backdrop-filter: blur(6px); }
+#task h2 { margin: 0; font: 800 1.15rem/1.15 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
+#task p { margin: 4px 0 0; }
+#lvlHint { color: var(--muted); font-size: 0.87rem; }
+#stats { display: flex; gap: 8px; flex-shrink: 0; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px; text-align: center; min-width: 4.2rem; backdrop-filter: blur(6px); }
+.stat b { display: block; font: 800 1.35rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+#timeBox b { color: var(--honey); }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; }
+button { font: 600 0.9rem var(--body); color: var(--cream); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 9px 14px; cursor: pointer; backdrop-filter: blur(6px); }
+button:hover { border-color: rgba(240, 222, 190, 0.4); }
+button:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+button.primary { background: var(--leaf); color: var(--leaf-ink); border-color: transparent; font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+
+#menu { position: absolute; inset: 0; display: flex; align-items: center; overflow-y: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px;
+  background: linear-gradient(90deg, rgba(21,16,12,.93) 0, rgba(21,16,12,.8) 26rem, rgba(21,16,12,0) 46rem); }
+#menu .inner { width: 100%; max-width: 27rem; min-width: 0; margin-left: clamp(0px, 4vw, 56px); display: flex; flex-direction: column; gap: 16px; }
+#menu h1 { margin: 0; font: 800 clamp(2.5rem, 9vw, 4.2rem)/0.92 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
+#menu h1 em { font-style: normal; color: var(--leaf); }
+#menu .lede { margin: 0; color: var(--muted); max-width: 36ch; }
+.how { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.92rem; }
+.how b { color: var(--cream); font-weight: 600; }
+.how li { color: var(--muted); }
+#levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 8px; }
+.lvl { border-radius: 12px; text-align: left; padding: 9px 12px; display: grid; gap: 2px; }
+.lvl b { font: 800 0.98rem var(--display); }
+.lvl span { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lvl span:first-letter { color: var(--honey); }
+@media (max-width: 700px) { #menu { background: rgba(21,16,12,.86); align-items: flex-start; } #task { max-width: 100%; } #lvlHint { display: none; } }
+
+#result { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); width: min(21rem, calc(100% - 32px)); background: rgba(28,21,15,.95);
+  border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; display: grid; gap: 10px; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+@media (max-width: 900px) { #result { right: auto; left: 50%; top: auto; bottom: 76px; transform: translateX(-50%); width: min(26rem, calc(100% - 32px)); } }
+#app.menu #top, #app.menu #bottom { display: none; }
+#result h2 { margin: 0; font: 800 1.6rem/1 var(--display); letter-spacing: -0.02em; }
+#result p { margin: 0; color: var(--muted); }
+#resHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#resStars { font-size: 1.5rem; letter-spacing: 2px; color: rgba(240,222,190,.2); }
+#resStars .on { color: var(--honey); }
+#resScore { font: 800 1.05rem var(--display); font-variant-numeric: tabular-nums; }
+#resBars { display: flex; gap: 3px; height: 14px; }
+#resBars i { background: var(--cream); border-radius: 3px; border-bottom: 3px solid var(--leaf); min-width: 2px; }
+@media (prefers-reduced-motion: reduce) { .pct { transition: none; } }
+</style>
+
+<div id="app" class="menu">
+  <canvas id="gl" aria-label="Konyhaasztal vágódeszkával és karalábéval"></canvas>
+  <svg id="overlay" aria-hidden="true"><line id="guide" x1="0" y1="0" x2="0" y2="0"/></svg>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="boot">Betöltés…</div>
+
+  <div class="bar" id="top">
+    <div id="task">
+      <h2 id="lvlName">Karalábé Szeletelő</h2>
+      <p id="lvlTask"></p>
+      <p id="lvlHint"></p>
+    </div>
+    <div id="stats">
+      <div class="stat" id="timeBox" hidden><b id="time">0</b><span>mp</span></div>
+      <div class="stat"><b id="goal">1</b><span>darab</span></div>
+      <div class="stat"><b id="cuts">0</b><span id="cutsLbl">vágás</span></div>
+    </div>
+  </div>
+
+  <div class="bar" id="bottom">
+    <div class="tools">
+      <button id="btnL" aria-label="Kamera forgatása balra">⟲</button>
+      <button id="btnR" aria-label="Kamera forgatása jobbra">⟳</button>
+      <button id="btnView">Nézet: Ferdén</button>
+    </div>
+    <div class="tools">
+      <button id="btnSound" aria-pressed="true">Hang: be</button>
+      <button id="btnRetry">Újra</button>
+      <button id="btnMenu">Szintek</button>
+    </div>
+  </div>
+
+  <div id="result" hidden role="status">
+    <div id="resHead"><h2 id="resTitle"></h2><div id="resStars"></div></div>
+    <div id="resScore"></div>
+    <div id="resBars" aria-hidden="true"></div>
+    <p id="resText"></p>
+    <div class="tools">
+      <button id="btnNext" class="primary">Következő szint</button>
+      <button id="btnAgain">Újra</button>
+      <button id="btnResMenu">Szintek</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <div class="inner">
+      <h1>Karalábé <em>Szeletelő</em></h1>
+      <p class="lede">Egy gumó, egy kés, egy vágódeszka. Vágj olyan egyenletesen, ahogy csak tudsz.</p>
+      <ul class="how">
+        <li><b>Vágás:</b> húzz egy vonalat a karalábén át.</li>
+        <li><b>Forgatás:</b> jobb gomb vagy két ujj, illetve a nyilak.</li>
+        <li><b>Megfordítás:</b> koppints egy darabra.</li>
+      </ul>
+      <div><button id="btnStart" class="primary">Kezdjük</button></div>
+      <div id="levels"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from '__THREE_URL__';
+/*__JS__*/
+</script>
