@@ -1609,7 +1609,7 @@ function cupFill(cup) {   // show the broth level for the ladles that have arriv
   cup.shown = Math.min(cup.ladles, cup.shown + 1);
   const y = cupLiqY(cup.shown), r = 0.3 + 0.16 * (y - 0.06) / 0.54;
   cup.liq.visible = cup.fat.visible = true; cup.liq.position.y = y; cup.liq.scale.setScalar(r); cup.fat.position.y = y + 0.004; cup.herb.position.y = y;
-  cup.herb.visible = season.parsley === 'cups';
+  const had = cup.herb.visible; cup.herb.visible = season.parsley === 'cups'; if (cup.herb.visible && !had) cupHerbs(cup);
   if (cup.bits) cup.bits.position.y = y - 0.005;
 }
 function cupsReset() {
@@ -1688,7 +1688,7 @@ const falls = [], showers = [], _fw = new V3(), _fm = new THREE.Matrix4();
 let plopAt = 0;
 // o must already sit at its resting pose; it is lifted to height h and falls back onto it
 function dropIn(o, o2) {
-  const f = Object.assign({ o, keep: true, delay: 0, h: 3.4, g: 9, term: 99, wob: 0, spin: 0, quiet: false }, o2);
+  const f = Object.assign({ o, keep: true, delay: 0, h: 3.4, g: 9, term: 99, wob: 0, spin: 0, quiet: false, big: 1 }, o2);
   f.rx = o.position.x; f.ry = o.position.y; f.rz = o.position.z; f.e = o.rotation.clone();
   f.y = f.h; f.vy = -0.5; f.ph = Math.random() * 6.283; f.sx = (Math.random() - 0.5) * f.spin; f.sz = (Math.random() - 0.5) * f.spin;
   o.visible = false; falls.push(f);
@@ -1696,6 +1696,7 @@ function dropIn(o, o2) {
 function fallPose(f) {
   const k = Math.min(1, f.y), t = performance.now() * 0.004;
   f.o.position.set(f.rx + Math.sin(f.ph + t) * f.wob * k, f.ry + f.y, f.rz + Math.cos(f.ph * 1.7 + t) * f.wob * k);
+  f.o.scale.setScalar(1 + (f.big - 1) * Math.min(1, f.y * 2.5));
   f.o.rotation.set(f.e.x + f.sx * f.y, f.e.y + f.sx * f.y * 0.6, f.e.z + f.sz * f.y);
 }
 function plop(o) {
@@ -1743,6 +1744,7 @@ function sprinkle(geo, mat, n, spread, keep, o2) {   // a pinch of loose grains 
     dropIn(m, Object.assign({ keep: stay, delay: Math.random() * 0.4, h: 3.2 + Math.random() * 0.5, spin: 4 }, o2));
   }
 }
+function cupHerbs(c) { flutter(c.herb, 2.6, { wob: 0.05, term: 1.7, big: 3, delay: 0 }); c.herb.children.forEach((m, i) => { falls[falls.length - 1 - i].delay = c.i * 0.18 + Math.random() * 0.6; }); }
 function flutter(group, h, o2) { for (const c of group.children) dropIn(c, Object.assign({ delay: Math.random() * 0.5, h: h + Math.random() * 0.6, g: 6, term: 2.6, wob: 0.22, spin: 5 }, o2)); }
 // props on the table next to the hob
 {
@@ -1784,11 +1786,11 @@ function addSeason(kind) {
   if (kind === 'parsley') {
     if (soup.phase === 'cook') {
       season.parsley = 'pot';
-      if (!potParsley) { potParsley = flecks(POT.r - 0.35, 40, 85, 1.5, dullMat); potExtras.add(potParsley); flutter(potParsley, 2.8, { wob: 0.12 }); }
+      if (!potParsley) { potParsley = flecks(POT.r - 0.35, 40, 85, 1.5, dullMat); potExtras.add(potParsley); flutter(potParsley, 3, { wob: 0.15, big: 2, term: 2.2 }); }
       soupHint('A petrezselyemzöld a forró lében megfakul. Frissen a csészékre szórva a legszebb.');
     } else {
       if (!CUPS.list.some(c => c.shown)) return soupHint('Előbb merj levest a csészékbe.');
-      season.parsley = 'cups'; for (const c of CUPS.list) if (c.shown > 0) { c.herb.visible = true; flutter(c.herb, 1.5, { wob: 0.04, term: 2, quiet: true }); }
+      season.parsley = 'cups'; for (const c of CUPS.list) if (c.shown > 0) { c.herb.visible = true; cupHerbs(c); }
     }
     sTone([520], 'sine', 0.04); return shelfHud();
   }

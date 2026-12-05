@@ -31,7 +31,7 @@ function cupFill(cup) {   // show the broth level for the ladles that have arriv
   cup.shown = Math.min(cup.ladles, cup.shown + 1);
   const y = cupLiqY(cup.shown), r = 0.3 + 0.16 * (y - 0.06) / 0.54;
   cup.liq.visible = cup.fat.visible = true; cup.liq.position.y = y; cup.liq.scale.setScalar(r); cup.fat.position.y = y + 0.004; cup.herb.position.y = y;
-  cup.herb.visible = season.parsley === 'cups';
+  const had = cup.herb.visible; cup.herb.visible = season.parsley === 'cups'; if (cup.herb.visible && !had) cupHerbs(cup);
   if (cup.bits) cup.bits.position.y = y - 0.005;
 }
 function cupsReset() {
