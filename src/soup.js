@@ -1,27 +1,41 @@
-// ---- soup: the pot, cooking, stirring and serving ----
-const POT = { x: 1.3, z: -4.9, r: 1.95, h: 1.7, y0: -0.06, liq: 1.14 };
+// ---- soup: the pot, cooking, stirring, ladling and scoring ----
+const POT = { x: 0.8, z: -6.8, r: 1.95, h: 1.7, y0: -0.06, liq: 1.14 };
 const SOUP = { id: 'leves', name: 'Zöldségleves', type: 'soup', maxCuts: Infinity };
 const RECIPE = ['carrot', 'parsley', 'potato', 'kohlrabi'];
 const RAW = 0.8, OVER = 1.6;           // a piece is tender while RAW <= cooked <= OVER
-const soup = { active: false, t: 0, sed: 0, burn: 0, state: {}, vols: {}, cur: null, items: [], spin: 0, spinV: 0, stir: null, nextAt: 0, hudAt: 0, speed: 1 };
+const doneState = c => (c < RAW ? 0 : c <= OVER ? 1 : 2);
+// phase: cook (on the heat) -> ladle (off the heat, filling cups) -> rest (cups finish the cooking) -> done
+const soup = { active: false, phase: 'cook', t: 0, sed: 0, burn: 0, state: {}, vols: {}, cur: null, items: [], spin: 0, spinV: 0, stir: null, nextAt: 0, hudAt: 0, speed: 1, restT: 0, finishAt: 0, toastT: 0 };
 const lvl = () => (soup.active ? SOUP : LEVELS[game.li]);
 const LIQ_Y = POT.y0 + POT.liq;
+const REST = 3.5;
 
 const potGroup = new THREE.Group(); potGroup.position.set(POT.x, 0, POT.z); potGroup.visible = false; scene.add(potGroup);
 const brothMat = new THREE.MeshStandardMaterial({ color: 0xe0a02c, transparent: true, opacity: 0.74, roughness: 0.05, envMapIntensity: 1.3, depthWrite: false });
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.45, depthWrite: false });
-function fatEyes(radius, n, seed) { // the little golden discs that float on a clear soup
+const steel = new THREE.MeshStandardMaterial({ color: 0xbdb9b2, metalness: 0.95, roughness: 0.3, envMapIntensity: 1.4, side: THREE.DoubleSide });
+const greenMat = new THREE.MeshStandardMaterial({ color: 0x4f8a2c, roughness: 0.7, side: THREE.DoubleSide });
+function fatEyes(radius, n, seed, size = 1) { // the little golden discs that float on a clear soup
   const g = new THREE.Group(), r = rnd(seed);
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.03 + r() * 0.07, 12), eyeMat);
+    const m = new THREE.Mesh(new THREE.CircleGeometry((0.03 + r() * 0.07) * size, 12), eyeMat);
     const a = r() * 6.283, d = Math.sqrt(r()) * radius;
-    m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); g.add(m);
+    m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); m.renderOrder = 3; g.add(m);
   }
   return g;
 }
-let potMesh, liquid, eyes;
+function flecks(radius, n, seed, size = 1, mat = greenMat) { // chopped herbs lying on the surface
+  const g = new THREE.Group(), r = rnd(seed);
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry((0.05 + r() * 0.05) * size, (0.04 + r() * 0.04) * size), mat);
+    const a = r() * 6.283, d = Math.sqrt(r()) * radius;
+    m.rotation.set(-Math.PI / 2 + (r() - 0.5) * 0.5, 0, r() * 3); m.position.set(Math.cos(a) * d, 0.012, Math.sin(a) * d); m.renderOrder = 4; g.add(m);
+  }
+  return g;
+}
+let potMesh, liquid, eyes, glow;
 {
-  const R = POT.r, H = POT.h, steel = new THREE.MeshStandardMaterial({ color: 0xbdb9b2, metalness: 0.95, roughness: 0.3, envMapIntensity: 1.4, side: THREE.DoubleSide });
+  const R = POT.r, H = POT.h;
   const prof = [[0, 0], [R - 0.12, 0], [R, 0.12], [R, H], [R + 0.06, H + 0.04], [R - 0.07, H + 0.04], [R - 0.07, 0.1], [0, 0.1]].map(p => new THREE.Vector2(p[0], p[1]));
   potMesh = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), steel);
   potMesh.position.y = POT.y0; potMesh.castShadow = potMesh.receiveShadow = true; potGroup.add(potMesh);
@@ -32,11 +46,11 @@ let potMesh, liquid, eyes;
   }
   liquid = new THREE.Mesh(new THREE.CircleGeometry(R - 0.07, 64), brothMat);
   liquid.rotation.x = -Math.PI / 2; liquid.position.y = LIQ_Y; liquid.renderOrder = 2; potGroup.add(liquid);
-  eyes = fatEyes(R - 0.3, 34, 41); eyes.position.y = LIQ_Y + 0.004; eyes.children.forEach(m => { m.renderOrder = 3; }); potGroup.add(eyes);
+  eyes = fatEyes(R - 0.3, 34, 41); eyes.position.y = LIQ_Y + 0.004; potGroup.add(eyes);
   // induction hob under the pot
   const hob = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.2, 4.9), new THREE.MeshStandardMaterial({ color: 0x121416, roughness: 0.12, envMapIntensity: 1.2 }));
   hob.position.y = POT.y0 - 0.1; hob.receiveShadow = true; hob.castShadow = true; potGroup.add(hob);
-  const glow = new THREE.Mesh(new THREE.RingGeometry(R + 0.08, R + 0.17, 64), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
+  glow = new THREE.Mesh(new THREE.RingGeometry(R + 0.08, R + 0.17, 64), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = POT.y0 + 0.004; potGroup.add(glow);
 }
 // bubbles on the surface
@@ -50,11 +64,9 @@ const steamTex = canvasTex(64, 64, (g, w, h) => {
   gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
+function steamSprite() { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0, depthWrite: false })); s.renderOrder = 5; return s; }
 const steam = [];
-for (let i = 0; i < 12; i++) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0, depthWrite: false }));
-  s.userData = { t: i / 12, x: 0, z: 0 }; s.renderOrder = 5; potGroup.add(s); steam.push(s);
-}
+for (let i = 0; i < 12; i++) { const s = steamSprite(); s.userData = { t: i / 12, x: 0, z: 0 }; potGroup.add(s); steam.push(s); }
 // wooden spoon, shown while stirring
 const spoon = new THREE.Group();
 {
@@ -63,42 +75,41 @@ const spoon = new THREE.Group();
   const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), wood); bowl.scale.set(0.8, 0.3, 1.1); bowl.position.y = -0.05;
   spoon.add(handle, bowl); spoon.rotation.set(0.3, 0, -0.42); spoon.visible = false; potGroup.add(spoon);
 }
-// deep plate for serving
-const plate = new THREE.Group(); plate.position.set(0, 0, 0.3); plate.visible = false; scene.add(plate);
-const PLATE_LIQ = 0.3;
+// steel ladle, shown while filling the cups
+const ladle = new THREE.Group();
 {
-  const prof = [[0, 0.03], [0.95, 0.03], [1.55, 0.3], [2.0, 0.37], [2.0, 0.42], [1.5, 0.37], [0.95, 0.1], [0, 0.1]].map(p => new THREE.Vector2(p[0], p[1]));
-  const dish = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.16, envMapIntensity: 0.9, side: THREE.DoubleSide }));
-  dish.castShadow = dish.receiveShadow = true; plate.add(dish);
-  const broth = new THREE.Mesh(new THREE.CircleGeometry(1.42, 64), brothMat); broth.rotation.x = -Math.PI / 2; broth.position.y = PLATE_LIQ; broth.renderOrder = 2; plate.add(broth);
-  const pe = fatEyes(1.25, 22, 43); pe.position.y = PLATE_LIQ + 0.004; pe.children.forEach(m => { m.renderOrder = 3; }); plate.add(pe);
-  const green = new THREE.MeshStandardMaterial({ color: 0x4f8a2c, roughness: 0.7, side: THREE.DoubleSide }), r = rnd(47);
-  for (let i = 0; i < 46; i++) { // chopped parsley
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.05 + r() * 0.05, 0.04 + r() * 0.04), green);
-    const a = r() * 6.283, d = Math.sqrt(r()) * 1.3;
-    m.rotation.set(-Math.PI / 2 + (r() - 0.5) * 0.5, 0, r() * 3); m.position.set(Math.cos(a) * d, PLATE_LIQ + 0.012, Math.sin(a) * d); m.renderOrder = 4; plate.add(m);
-  }
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steel); bowl.castShadow = true;
+  const broth = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), brothMat); broth.rotation.x = -Math.PI / 2; broth.position.y = -0.04; broth.renderOrder = 2;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8), steel); handle.position.set(0.5, 1.2, 0); handle.rotation.z = -0.38; handle.castShadow = true;
+  ladle.add(bowl, broth, handle); ladle.visible = false; scene.add(ladle);
 }
 
 // ---------- flow ----------
-function soupHint(t) { $('lvlHint').textContent = t; }
+function soupHint(t) {
+  const el = $('toast'); el.textContent = t; el.hidden = false;
+  clearTimeout(soup.toastT); soup.toastT = setTimeout(() => { el.hidden = true; }, 5000);
+}
 function soupReset() {
   for (const it of soup.items) { scene.remove(it.mesh); it.mesh.geometry.dispose(); }
-  soup.items.length = 0; soup.active = false; soup.stir = null; soup.nextAt = 0; soup.cur = null;
-  potGroup.visible = false; plate.visible = false; spoon.visible = false;
-  $('app').classList.remove('soup', 'served'); $('recipe').hidden = true; $('soupTools').hidden = true; $('sedBox').hidden = true;
+  soup.items.length = 0; soup.active = false; soup.stir = null; soup.nextAt = 0; soup.finishAt = 0; soup.cur = null; soup.phase = 'cook';
+  potGroup.visible = false; spoon.visible = false; ladle.visible = false;
+  cupsReset(); seasonReset();
+  clearTimeout(soup.toastT); $('toast').hidden = true;
+  $('app').classList.remove('soup', 'served');
+  for (const id of ['recipe', 'soupTools', 'sedBox', 'cupBox', 'shelf']) $(id).hidden = true;
 }
 function startSoup() {
   soupReset(); clearPieces();
-  Object.assign(soup, { active: true, t: 0, sed: 0, burn: 0, spin: 0, spinV: 0, state: {}, vols: {} });
+  Object.assign(soup, { active: true, phase: 'cook', t: 0, sed: 0, burn: 0, spin: 0, spinV: 0, state: {}, vols: {} });
   RECIPE.forEach(id => { soup.state[id] = 'todo'; });
   game.state = 'play'; game.cuts = 0; game.evalAt = 0; game.labelsUntil = 0; game.timeLeft = 0;
-  potGroup.visible = true;
+  potGroup.visible = true; cupGroup.visible = true; glow.visible = true;
   $('result').hidden = true; $('menu').hidden = true; $('app').classList.remove('menu'); $('app').classList.add('soup');
-  $('recipe').hidden = false; $('soupTools').hidden = false; $('sedBox').hidden = false;
+  for (const id of ['recipe', 'soupTools', 'sedBox', 'cupBox', 'shelf']) $(id).hidden = false;
+  $('btnPot').hidden = false; $('btnServe').textContent = 'Tálalás';
   $('lvlName').textContent = SOUP.name;
-  $('lvlTask').textContent = 'Vágd fel a zöldségeket, tedd a fazékba, kavard meg, és tálald, amikor minden megpuhult.';
-  soupHint('A nagy darab lassabban puhul, az apró hamar szétfő. A répa fő a legtovább, a karalábé a legrövidebb ideig.');
+  $('lvlTask').textContent = 'Vágd fel a zöldségeket, tedd a fazékba, fűszerezd, kavard meg, és merd ki meleg csészékbe.';
+  $('lvlHint').textContent = 'A nagy darab lassabban puhul. 70 °C fölött a csésze továbbfőzi, amit belemersz.';
   $('recipe').innerHTML = RECIPE.map(id => `<li><button class="rec" id="rec-${id}" data-id="${id}"><b>${VEGS[id].name}</b><span></span></button></li>`).join('');
   $('recipe').querySelectorAll('button').forEach(b => { b.onclick = () => pickVeg(b.dataset.id); });
   setView(1, true);
@@ -116,19 +127,19 @@ function loadVeg(id) {
   hud(); soupHud(true);
 }
 function pickVeg(id) {
-  if (!soup.active || game.state !== 'play' || soup.state[id] !== 'todo') return;
+  if (!soup.active || game.state !== 'play' || soup.phase !== 'cook' || soup.state[id] !== 'todo') return;
   if (soup.cur && pieces.length > 1) return soupHint('Előbb tedd a fazékba, ami a deszkán van.');
   if (soup.cur) { soup.state[soup.cur] = 'todo'; clearPieces(); }
   soup.nextAt = 0; loadVeg(id);
 }
 function toPot() {
-  if (!soup.active || game.state !== 'play' || !pieces.length || performance.now() < game.busyUntil) return;
+  if (!soup.active || game.state !== 'play' || soup.phase !== 'cook' || !pieces.length || performance.now() < game.busyUntil) return;
   const veg = VEGS[soup.cur], ideal = soup.vols[veg.id] / veg.n;
   pieces.forEach((p, i) => {
     p.label.remove(); p.anim = null;
     const a = Math.random() * 6.283, b = Math.random() * 6.283;
     soup.items.push({
-      mesh: p.mesh, veg, vol: p.vol, ideal, com: p.com.clone(), c: 0, st: 0, plated: false,
+      mesh: p.mesh, veg, vol: p.vol, ideal, com: p.com.clone(), c: 0, st: 0, cup: -1, wx: 0, wz: 0,
       T: veg.cook * Math.max(0.4, Math.min(3, Math.pow(p.vol / ideal, 2 / 3))),   // thicker pieces take longer
       r: Math.sqrt(Math.random()) * (POT.r - 0.6), th: Math.random() * 6.283, depth: 0.02 + Math.random() * 0.3, ph: Math.random() * 6,
       q0: p.mesh.quaternion.clone(), q1: new Q4().setFromEuler(new THREE.Euler(Math.sin(a) * 0.6, b, Math.cos(a) * 0.6)),
@@ -141,35 +152,41 @@ function toPot() {
 }
 function stirBy(d) { soup.spinV += d * 2.2; soup.sed = Math.max(0, soup.sed - Math.abs(d) / (Math.PI * 5)); }
 
-// ---------- stirring input ----------
+// ---------- pointer on the pot: stir while cooking, ladle after ----------
 const _sp = new V3(), _sq = new Q4(), _sy = new V3(0, 1, 0);
-function potScreen() { const r = canvas.getBoundingClientRect(); _sp.set(POT.x, LIQ_Y, POT.z).project(camera); return [r.left + (_sp.x + 1) / 2 * r.width, r.top + (1 - _sp.y) / 2 * r.height]; }
+function toScreen(x, y, z) { const r = canvas.getBoundingClientRect(); _sp.set(x, y, z).project(camera); return [r.left + (_sp.x + 1) / 2 * r.width, r.top + (1 - _sp.y) / 2 * r.height]; }
+function onPlane(x, y, h) { const d = rayAt(x, y), o = ray.ray.origin, t = (h - o.y) / d.y; return [o.x + d.x * t, o.z + d.z * t]; }
 function spoonTo(x, y) {
-  const d = rayAt(x, y), o = ray.ray.origin, t = (LIQ_Y - o.y) / d.y;
-  let lx = o.x + d.x * t - POT.x, lz = o.z + d.z * t - POT.z; const l = Math.hypot(lx, lz), m = POT.r - 0.4;
+  let [lx, lz] = onPlane(x, y, LIQ_Y); lx -= POT.x; lz -= POT.z; const l = Math.hypot(lx, lz), m = POT.r - 0.4;
   if (l > m) { lx *= m / l; lz *= m / l; }
   spoon.position.set(lx, LIQ_Y - 0.25, lz);
 }
 function stirStart(e) {
-  if (!soup.active || game.state !== 'play') return false;
+  if (!soup.active || game.state !== 'play' || (soup.phase !== 'cook' && soup.phase !== 'ladle')) return false;
   rayAt(e.clientX, e.clientY);
   const hits = ray.intersectObjects([potMesh, liquid, ...pieces.map(p => p.mesh)], false);
   if (!hits.length || (hits[0].object !== potMesh && hits[0].object !== liquid)) return false;
-  const c = potScreen();
-  soup.stir = { x: e.clientX, y: e.clientY, a: Math.atan2(e.clientY - c[1], e.clientX - c[0]), moved: 0, t: performance.now() };
+  const c = toScreen(POT.x, LIQ_Y, POT.z);
+  soup.stir = { kind: soup.phase === 'ladle' ? 'ladle' : 'stir', x: e.clientX, y: e.clientY, a: Math.atan2(e.clientY - c[1], e.clientX - c[0]), moved: 0, t: performance.now(), from: onPlane(e.clientX, e.clientY, LIQ_Y) };
+  if (soup.stir.kind === 'ladle') { ladle.visible = true; ladleTo(e.clientX, e.clientY); }
   return true;
 }
 function stirMove(e) {
-  const s = soup.stir, c = potScreen(), a = Math.atan2(e.clientY - c[1], e.clientX - c[0]);
+  const s = soup.stir;
+  s.moved += Math.hypot(e.clientX - s.x, e.clientY - s.y); s.x = e.clientX; s.y = e.clientY;
+  if (s.kind === 'ladle') return ladleTo(e.clientX, e.clientY);
+  const c = toScreen(POT.x, LIQ_Y, POT.z), a = Math.atan2(e.clientY - c[1], e.clientX - c[0]);
   let d = a - s.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
-  s.moved += Math.hypot(e.clientX - s.x, e.clientY - s.y); s.x = e.clientX; s.y = e.clientY; s.a = a;
+  s.a = a;
   if (s.moved > 10) { stirBy(d); spoon.visible = true; spoonTo(e.clientX, e.clientY); }
 }
 function stirEnd(e) {
-  const s = soup.stir; soup.stir = null; spoon.visible = false;
-  if (e.type !== 'pointercancel' && s.moved < 10 && performance.now() - s.t < 400) toPot();   // a tap on the pot
+  const s = soup.stir; stirCancel();
+  if (e.type === 'pointercancel') return;
+  if (s.kind === 'ladle') { const ci = cupAt(e.clientX, e.clientY); if (ci >= 0) pour(ci, s.from); else if (s.moved > 20) soupHint('Húzd a merőkanalat a fazékból egy csésze fölé.'); return; }
+  if (s.moved < 10 && performance.now() - s.t < 400) toPot();   // a tap on the pot
 }
-function stirCancel() { soup.stir = null; spoon.visible = false; }
+function stirCancel() { soup.stir = null; spoon.visible = false; ladle.visible = false; }
 
 // ---------- per-frame ----------
 function placeItem(it, cx, cy, cz, q, s) {
@@ -177,11 +194,13 @@ function placeItem(it, cx, cy, cz, q, s) {
   _sp.copy(it.com).applyQuaternion(q).multiplyScalar(s);
   it.mesh.position.set(cx - _sp.x, cy - _sp.y, cz - _sp.z);
 }
-function soupCounts(id) { const n = [0, 0, 0]; for (const it of soup.items) if (it.veg.id === id) n[it.st]++; return n; }
+function setCooked(it) { const st = doneState(it.c); if (st !== it.st) { it.st = st; it.mesh.material = [MATS[it.veg.id].skin[st], MATS[it.veg.id].flesh[st]]; } }
+function soupCounts(id, inCups) { const n = [0, 0, 0]; for (const it of soup.items) if (it.veg.id === id && (!inCups || it.cup >= 0)) n[it.st]++; return n; }
 function soupHud(force) {
   const now = performance.now(); if (!force && now < soup.hudAt) return; soup.hudAt = now + 250;
   $('time').textContent = Math.floor(soup.t);
   $('sedBar').style.width = `${Math.round(soup.sed * 100)}%`; $('sedBox').classList.toggle('hot', soup.sed >= 1);
+  $('cupNow').textContent = Math.round(CUPS.temp);
   for (const id of RECIPE) {
     const b = $('rec-' + id); if (!b) continue;
     const st = soup.state[id], n = soupCounts(id);
@@ -191,19 +210,31 @@ function soupHud(force) {
 }
 function soupUpdate(dt, now) {
   if (!soup.active) return;
-  const playing = game.state === 'play', cdt = playing ? dt * soup.speed : 0;
-  if (soup.nextAt && now >= soup.nextAt) { soup.nextAt = 0; const nx = RECIPE.find(id => soup.state[id] === 'todo'); if (nx && playing && !soup.cur) loadVeg(nx); }
+  const playing = game.state === 'play', cooking = playing && soup.phase === 'cook', cdt = cooking ? dt * soup.speed : 0;
+  if (soup.nextAt && now >= soup.nextAt) { soup.nextAt = 0; const nx = RECIPE.find(id => soup.state[id] === 'todo'); if (nx && cooking && !soup.cur) loadVeg(nx); }
+  if (soup.finishAt && now >= soup.finishAt) { soup.finishAt = 0; startRest(); }
   soup.spin += soup.spinV * dt; soup.spinV *= Math.exp(-1.6 * dt);
   eyes.rotation.y = -soup.spin * 0.8;
+  const after = soup.phase === 'rest' ? afterCook() * dt * soup.speed / REST : 0;   // hot cups go on cooking
   let landed = 0;
   for (const it of soup.items) {
-    if (it.plated) continue;
+    if (it.cup >= 0) {
+      const cup = CUPS.list[it.cup];
+      if (it.fly2 < 1) {
+        it.fly2 = Math.min(1, it.fly2 + dt / 0.55); const t = it.fly2;
+        placeItem(it, it.pA.x + (it.pB.x - it.pA.x) * t, it.pA.y + (it.pB.y - it.pA.y) * t + Math.sin(Math.PI * t) * 1.1, it.pA.z + (it.pB.z - it.pA.z) * t, it.q1, 0.72 + (it.s2 - 0.72) * t);
+        if (t >= 1) { cupFill(cup); sTone([300, 210], 'sine', 0.05, 0.05); }
+      }
+      if (after) { it.c += after; setCooked(it); }
+      continue;
+    }
     const ang = it.th + soup.spin * (0.6 + 0.4 * it.r / POT.r);
     const tx = POT.x + Math.cos(ang) * it.r, tz = POT.z + Math.sin(ang) * it.r;
     const ty = LIQ_Y - it.depth + 0.03 * Math.sin(now * 0.0017 + it.ph);
+    it.wx = tx; it.wz = tz;
     if (it.fly < 1) {
       it.fly += dt / 0.62; const t = Math.max(0, Math.min(1, it.fly));
-      if (it.fly >= 1) { it.fly = 1; spray(_sp.set(tx, LIQ_Y, tz).clone(), 3, _sy); sTone([340, 230], 'sine', 0.07, 0.05); }
+      if (it.fly >= 1) { it.fly = 1; spray(new V3(tx, LIQ_Y, tz), 3, _sy); sTone([340, 230], 'sine', 0.07, 0.05); }
       _sq.slerpQuaternions(it.q0, it.q1, t);
       placeItem(it, it.p0.x + (tx - it.p0.x) * t, it.p0.y + (ty - it.p0.y) * t + Math.sin(Math.PI * t) * 2.6, it.p0.z + (tz - it.p0.z) * t, _sq, 1 - 0.28 * t);
       if (it.fly < 1) continue;
@@ -211,16 +242,17 @@ function soupUpdate(dt, now) {
     landed++;
     _sq.setFromAxisAngle(_sy, -soup.spin * 0.5).multiply(it.q1);
     placeItem(it, tx, ty, tz, _sq, 0.72);
-    it.c += cdt / it.T;
-    const st = it.c < RAW ? 0 : it.c <= OVER ? 1 : 2;
-    if (st !== it.st) { it.st = st; it.mesh.material = [MATS[it.veg.id].skin[st], MATS[it.veg.id].flesh[st]]; }
+    it.c += cdt / it.T; setCooked(it);
   }
-  if (landed && playing) {
+  if (landed && cooking) {
     soup.t += cdt; soup.sed = Math.min(1, soup.sed + cdt / 30);
     if (soup.sed >= 1) soup.burn += cdt;
   }
+  seasonUpdate(landed ? cdt : 0, after);
+  cupsUpdate(dt);
+  if (soup.phase === 'rest') { soup.restT += dt; if (soup.restT >= REST) finishSoup(); }
   // bubbles and steam
-  const act = landed ? 1 : 0.35;
+  const act = !cooking ? 0.15 : landed ? 1 : 0.35;
   for (let i = 0; i < NB; i++) {
     bubLife[i] -= dt;
     if (bubLife[i] <= 0) {
@@ -239,35 +271,61 @@ function soupUpdate(dt, now) {
 }
 
 // ---------- serving ----------
-function serve() {
+function serve() {   // the Tálalás / Kész button
   if (!soup.active || game.state !== 'play') return;
-  const items = soup.items;
-  if (!items.length) return soupHint('Még üres a fazék. Vágj fel valamit, és tedd bele.');
+  if (soup.phase === 'cook') {
+    if (!soup.items.some(it => it.fly >= 1)) return soupHint('Még üres a fazék. Vágj fel valamit, és tedd bele.');
+    clearPieces(); soup.cur = null; soup.nextAt = 0; stirCancel();
+    soup.phase = 'ladle'; glow.visible = false;
+    $('btnPot').hidden = true; $('btnServe').textContent = 'Kész'; $('cupSet').disabled = true;
+    cam.tTarget.set(POT.x, 0.3, camera.aspect < 1 ? -4.8 : -5.0); cam.tEl = 0.92; cam.tAz = 0; cam.tK = camera.aspect < 1 ? 1.12 : 1.25; cam.zoom = 1;
+    soupHint('Levetted a tűzről. Húzd a merőkanalat a fazékból a csészékre, mindegyikbe két merés fér.');
+    hud();
+  } else if (soup.phase === 'ladle') {
+    if (!CUPS.list.some(c => c.ladles)) return soupHint('Még egy csészébe sem mertél.');
+    startRest();
+  }
+}
+function startRest() {
+  if (soup.phase !== 'ladle') return;
+  soup.phase = 'rest'; soup.restT = 0; soup.finishAt = 0; stirCancel();
+  const k = camera.aspect < 1;
+  cam.tTarget.set(CUPS.x + (k ? 0 : 1.6), 0.3, CUPS.z + (k ? 3.4 : 0.2)); cam.tEl = 0.95; cam.tAz = 0; cam.tK = k ? 1.0 : 0.8; cam.zoom = 1;
+}
+function finishSoup() {
+  soup.phase = 'done';
+  const inCups = soup.items.filter(it => it.cup >= 0), cups = CUPS.list;
   let V = 0, good = 0, bite = 0;
-  for (const it of items) { V += it.vol; if (it.st === 1) good += it.vol; const k = it.vol / it.ideal; if (k >= 0.45 && k <= 1.8) bite += it.vol; }
-  const complete = RECIPE.reduce((s, id) => s + (soup.vols[id] ? Math.min(1, items.filter(it => it.veg.id === id).reduce((a, it) => a + it.vol, 0) / soup.vols[id]) : 0), 0) / RECIPE.length;
-  const g = good / V, b = bite / V, burnt = Math.min(300, Math.round(soup.burn * 12));
-  const score = Math.max(0, Math.round(1000 * complete * (0.7 * g + 0.3 * b)) - burnt);
-  const stars = score >= 820 ? 3 : score >= 620 ? 2 : score >= 380 ? 1 : 0;
-  let text = `A zöldségek ${pct(g)}-a lett jó puha, ${pct(b)}-a kanálba illő falat.`;
-  if (complete < 0.99) text += ' Nem minden hozzávaló került bele.';
+  for (const it of inCups) { V += it.vol; if (it.st === 1) good += it.vol; const k = it.vol / it.ideal; if (k >= 0.45 && k <= 1.8) bite += it.vol; }
+  const complete = RECIPE.reduce((s, id) => s + (soup.vols[id] ? Math.min(1, soup.items.filter(it => it.veg.id === id).reduce((a, it) => a + it.vol, 0) / soup.vols[id]) : 0), 0) / RECIPE.length;
+  const g = V ? good / V : 0, b = V ? bite / V : 0;
+  const vegPts = 500 * complete * (0.7 * g + 0.3 * b);
+  const se = seasonScore();
+  // cups: warm enough, a bit of everything, equal portions
+  const T = CUPS.temp, warm = Math.max(0, Math.min(1, (T - 40) / 15));
+  const filled = cups.filter(c => c.ladles >= 2);
+  const variety = cups.reduce((s, c) => s + Math.min(1, new Set(soup.items.filter(it => it.cup === c.i).map(it => it.veg.id)).size / 3), 0) / cups.length;
+  const vols = cups.map(c => soup.items.filter(it => it.cup === c.i).reduce((a, it) => a + it.vol, 0)), mean = vols.reduce((a, v) => a + v, 0) / cups.length;
+  const spread = mean ? Math.sqrt(vols.reduce((a, v) => a + (v - mean) ** 2, 0) / cups.length) / mean : 1;
+  const fill = cups.reduce((s, c) => s + c.ladles, 0) / (cups.length * 2);
+  const cupPts = 80 * warm * fill + 60 * variety + 60 * fill * Math.max(0, 1 - spread);
+  const burnt = Math.min(300, Math.round(soup.burn * 12));
+  const score = Math.max(0, Math.round(vegPts + se.pts + cupPts) - burnt);
+  const stars = score >= 800 ? 3 : score >= 600 ? 2 : score >= 380 ? 1 : 0;
+  let text = `A csészékben a zöldségek ${pct(g)}-a jó puha, ${pct(b)}-a kanálba illő falat.`;
+  if (T > 70) text += ' A forró csésze továbbfőzte, amit belemertél.';
+  if (complete < 0.99) text += ' Nem minden hozzávaló került a fazékba.';
   if (burnt) text += ` Leülepedett, mert nem kavartad: −${burnt} pont.`;
-  // plate up a ladleful
-  clearPieces(); soup.cur = null; soup.nextAt = 0; stirCancel();
-  const pick = items.slice().sort(() => Math.random() - 0.5).slice(0, 14);
-  pick.forEach((it, i) => {
-    it.plated = true;
-    const a = i * 2.4, d = 0.25 + 0.95 * Math.sqrt((i + 0.5) / pick.length);
-    placeItem(it, plate.position.x + Math.cos(a) * d, PLATE_LIQ + 0.02, plate.position.z + Math.sin(a) * d, it.q1, Math.min(0.5, 0.3 / Math.cbrt(it.vol)));
-  });
-  plate.visible = true; $('soupTools').hidden = true; $('app').classList.add('served');
-  cam.tTarget.set(0, 0.3, camera.aspect < 1 ? 2.6 : 0.3); cam.tEl = 0.98; cam.tK = camera.aspect < 1 ? 0.7 : 0.78; cam.zoom = 1;
   finish(stars, score, ['Ez most nem sikerült', 'Ehető', 'Finom leves', 'Mesterleves'][stars], text);
-  $('resRows').innerHTML = RECIPE.map(id => {
-    const n = soupCounts(id), tot = n[0] + n[1] + n[2];
-    const d = !tot ? 'kimaradt' : `${tot} darab: ${n[1]} jó` + (n[0] ? `, ${n[0]} nyers` : '') + (n[2] ? `, ${n[2]} szétfőtt` : '');
-    return `<li><b>${VEGS[id].name}</b><span>${d}</span></li>`;
-  }).join('');
+  const rows = RECIPE.map(id => {
+    const n = soupCounts(id, true), tot = n[0] + n[1] + n[2];
+    const d = !soup.vols[id] || !soup.items.some(it => it.veg.id === id) ? 'kimaradt' : !tot ? 'a fazékban maradt' : `${n[1]} jó` + (n[0] ? `, ${n[0]} nyers` : '') + (n[2] ? `, ${n[2]} szétfőtt` : '');
+    return [VEGS[id].name, d];
+  });
+  rows.push(['Csészék', `${Math.round(T)} °C, ${T < 55 ? 'langyos' : T <= 70 ? 'melegen tart' : 'továbbfőz'} · ${filled.length}/4 tele`]);
+  rows.push(['Ízesítés', se.text], ['Betét', se.noodle]);
+  $('resRows').innerHTML = rows.map(r => `<li><b>${r[0]}</b><span>${r[1]}</span></li>`).join('');
+  $('soupTools').hidden = true; $('shelf').hidden = true; $('app').classList.add('served');
   soupHud(true);
 }
 $('btnPot').onclick = toPot;

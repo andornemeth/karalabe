@@ -45,10 +45,10 @@ function canvasTex(w, h, draw, repeat) {
 
 scene.add(new THREE.HemisphereLight(0xffeeda, 0x3a2613, 0.55));
 const key = new THREE.DirectionalLight(0xffdfb5, 2.6);
-key.position.set(4.5, 9, 3.5);
+key.position.set(4.5, 9, 0.5); key.target.position.set(0, 0, -3); scene.add(key.target);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
+Object.assign(key.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 34 });
 key.shadow.bias = -0.0004; key.shadow.normalBias = 0.025; key.shadow.radius = 5;
 scene.add(key);
 const rim = new THREE.DirectionalLight(0x9fb4d0, 0.5);
@@ -710,7 +710,7 @@ function setView(i, snap) {
   viewI = S ? i % 4 : i % 3;
   cam.tEl = S && viewI === 1 ? 0.74 : VIEWS[viewI][1];
   if (pot) { cam.tTarget.set(POT.x, 1.0, POT.z); cam.tK = 0.8; }
-  else if (S) { cam.tTarget.set(0.4, 0.5, camera.aspect < 1 ? -2.2 : -1.7); cam.tK = camera.aspect < 1 ? 1 : 1.4; }
+  else if (S) { cam.tTarget.set(0.5, 0.5, camera.aspect < 1 ? -3.0 : -2.5); cam.tK = camera.aspect < 1 ? 1.05 : 1.55; }
   else { cam.tTarget.set(0, 0.45, 0); cam.tK = 1; }
   if (snap) { cam.tAz = viewI === 0 ? 0.25 : 0.5; }
   $('btnView').textContent = `Nézet: ${VIEWS[viewI][0]}`;

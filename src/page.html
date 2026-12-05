@@ -94,7 +94,19 @@ button.primary:hover { filter: brightness(1.08); }
 #sedBox.hot .meter i { background: #e2603a; }
 #soupBest { color: var(--honey); }
 #app.soup #lvlTask { font-size: 0.9rem; }
-@media (max-width: 700px) { #result { bottom: 128px; } #app.soup #stats .stat:nth-last-child(-n+2), #app.served #top { display: none; } #top { flex-wrap: wrap; } #app.soup #lvlTask { display: none; } #app.soup #task { width: 100%; } }
+@media (max-width: 700px) { #result { bottom: 128px; } #app.soup #stats .stat:nth-last-child(-n+2) { display: none; } #top { flex-wrap: wrap; } #app.soup #lvlTask { display: none; } #app.soup #task { width: 100%; } }
+#shelf { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+#shelf button { flex: none; padding: 7px 12px; font-size: 0.85rem; }
+#shelf button.used { border-color: var(--leaf); color: var(--leaf); }
+#shelf button:disabled { cursor: default; opacity: 0.75; }
+#shelf .taste { border-color: var(--honey); color: var(--honey); margin-left: auto; }
+#toast { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); max-width: min(34rem, calc(100% - 32px)); background: rgba(28,21,15,.94); border: 1px solid var(--honey);
+  border-radius: 12px; padding: 9px 14px; text-align: center; text-wrap: balance; box-shadow: 0 10px 30px rgba(0,0,0,.45); pointer-events: none; }
+#app.served #top { display: none; }
+#cupBox b { color: var(--honey); }
+#cupBox b span { font: inherit; letter-spacing: 0; text-transform: none; color: inherit; }
+#cupSet { display: block; width: 5.6rem; margin: 2px 0; accent-color: var(--honey); }
+@media (max-width: 700px) { #toast { top: auto; bottom: 200px; } #app.soup #btnL, #app.soup #btnR, #app.soup #btnSound { display: none; } }
 @media (prefers-reduced-motion: reduce) { .pct { transition: none; } }
 </style>
 
@@ -112,6 +124,7 @@ button.primary:hover { filter: brightness(1.08); }
       <ul id="recipe" hidden></ul>
     </div>
     <div id="stats">
+      <div class="stat" id="cupBox" hidden><b><span id="cupNow">30</span>°</b><input type="range" id="cupSet" min="30" max="90" step="5" value="30" aria-label="Csészemelegítő hőfoka"><span>csészék: <span id="cupSetLbl">30</span> °C</span></div>
       <div class="stat" id="sedBox" hidden><b class="meter"><i id="sedBar"></i></b><span>leülepedés</span></div>
       <div class="stat" id="timeBox" hidden><b id="time">0</b><span>mp</span></div>
       <div class="stat"><b id="goal">1</b><span>darab</span></div>
@@ -119,7 +132,13 @@ button.primary:hover { filter: brightness(1.08); }
     </div>
   </div>
 
+  <div id="toast" hidden role="status"></div>
   <div class="bar" id="bottom">
+    <div id="shelf" hidden aria-label="Fűszerpolc">
+      <button id="sSalt">Só</button><button id="sPepper">Bors</button><button id="sLovage">Lestyán</button>
+      <button id="sMetelt">Cérnametélt</button><button id="sCsipetke">Csipetke</button><button id="sParsley">Petrezselyem</button>
+      <button id="sTaste" class="taste">Kóstolás</button>
+    </div>
     <div class="tools">
       <button id="btnL" aria-label="Kamera forgatása balra">⟲</button>
       <button id="btnR" aria-label="Kamera forgatása jobbra">⟳</button>
@@ -157,7 +176,7 @@ button.primary:hover { filter: brightness(1.08); }
         <li><b>Vágás:</b> húzz egy vonalat a karalábén át.</li>
         <li><b>Forgatás:</b> jobb gomb vagy két ujj, illetve a nyilak.</li>
         <li><b>Megfordítás:</b> koppints egy darabra.</li>
-        <li><b>Leves:</b> koppints a fazékra a bedobáshoz, körözz benne a kavaráshoz.</li>
+        <li><b>Leves:</b> koppints a fazékra a bedobáshoz, körözz benne a kavaráshoz, a végén merd ki csészékbe.</li>
       </ul>
       <div class="tools"><button id="btnStart" class="primary">Kezdjük</button><button id="btnSoup">Levesfőzés<span id="soupBest"></span></button></div>
       <div id="levels"></div>

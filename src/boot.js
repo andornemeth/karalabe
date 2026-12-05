@@ -6,5 +6,5 @@
 }
 renderDots();
 $('boot').hidden = true;
-window.__game = { camera, game, pieces, soup, VEGS, POT, startSoup, toPot, serve, stirBy, cutScreen, loadLevel, flipPiece, cam, LEVELS, get totalVol() { return totalVol; } };
+window.__game = { camera, game, pieces, soup, VEGS, POT, CUPS, ladle, season, startSoup, toPot, serve, stirBy, pour, addSeason, taste, cutScreen, loadLevel, flipPiece, cam, LEVELS, get totalVol() { return totalVol; } };
 requestAnimationFrame(frame);
