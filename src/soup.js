@@ -266,7 +266,7 @@ function soupUpdate(dt, now) {
     soup.t += cdt; soup.sed = Math.min(1, soup.sed + cdt / 30);
     if (soup.sed >= 1) soup.burn += cdt;
   }
-  seasonUpdate(landed ? cdt : 0, after);
+  seasonUpdate(landed ? cdt : 0, after); fallsUpdate(dt);
   cupsUpdate(dt);
   if (soup.phase === 'rest') { soup.restT += dt; if (soup.restT >= REST) finishSoup(); }
   // bubbles and steam

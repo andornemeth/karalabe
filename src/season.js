@@ -7,18 +7,83 @@ const lovageMat = new THREE.MeshStandardMaterial({ color: 0x3f7a22, roughness: 0
 const dullMat = new THREE.MeshStandardMaterial({ color: 0x76804a, roughness: 0.8, side: THREE.DoubleSide });   // parsley that was boiled
 function noodleBits(type, n, radius, seed) {
   const geo = type === 'metelt' ? new THREE.TorusGeometry(0.11, 0.011, 5, 12, Math.PI * 1.2) : new THREE.SphereGeometry(0.055, 8, 6);
-  const m = new THREE.InstancedMesh(geo, noodleMat, n), r = rnd(seed), o = new THREE.Object3D();
+  const m = new THREE.InstancedMesh(geo, noodleMat, n), r = rnd(seed), o = new THREE.Object3D(), base = [];
   for (let i = 0; i < n; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * radius;
     o.position.set(Math.cos(a) * d, -r() * 0.03, Math.sin(a) * d);
     if (type === 'metelt') { o.rotation.set(-Math.PI / 2 + (r() - 0.5) * 0.4, 0, r() * 6.283); o.scale.set(0.7 + r() * 0.8, 0.7 + r() * 0.8, 1); }
     else { o.rotation.set(r() * 3, r() * 3, r() * 3); o.scale.set(0.7 + r() * 0.7, 0.5 + r() * 0.4, 0.7 + r() * 0.6); }
-    o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    o.updateMatrix(); m.setMatrixAt(i, o.matrix); base.push(o.matrix.clone());
   }
-  m.renderOrder = 3; return m;
+  m.userData.base = base; m.renderOrder = 3; return m;
 }
 const potExtras = new THREE.Group(); potExtras.position.y = LIQ_Y; potGroup.add(potExtras);
 let potNoodles = null, potLovage = null, potParsley = null;
+const potPepper = new THREE.Group(); potExtras.add(potPepper);
+
+// ---- things that visibly fall in: every seasoning drops from above and splashes ----
+const saltGeo = new THREE.BoxGeometry(0.04, 0.04, 0.04), saltMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0x555555 });
+const pepGeo = new THREE.IcosahedronGeometry(0.026, 0), pepMat = new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.8 });
+const falls = [], showers = [], _fw = new V3(), _fm = new THREE.Matrix4();
+let plopAt = 0;
+// o must already sit at its resting pose; it is lifted to height h and falls back onto it
+function dropIn(o, o2) {
+  const f = Object.assign({ o, keep: true, delay: 0, h: 3.4, g: 9, term: 99, wob: 0, spin: 0, quiet: false }, o2);
+  f.rx = o.position.x; f.ry = o.position.y; f.rz = o.position.z; f.e = o.rotation.clone();
+  f.y = f.h; f.vy = -0.5; f.ph = Math.random() * 6.283; f.sx = (Math.random() - 0.5) * f.spin; f.sz = (Math.random() - 0.5) * f.spin;
+  o.visible = false; falls.push(f);
+}
+function fallPose(f) {
+  const k = Math.min(1, f.y), t = performance.now() * 0.004;
+  f.o.position.set(f.rx + Math.sin(f.ph + t) * f.wob * k, f.ry + f.y, f.rz + Math.cos(f.ph * 1.7 + t) * f.wob * k);
+  f.o.rotation.set(f.e.x + f.sx * f.y, f.e.y + f.sx * f.y * 0.6, f.e.z + f.sz * f.y);
+}
+function plop(o) {
+  o.getWorldPosition(_fw); spray(_fw, 1, _sy);
+  const now = performance.now(); if (now > plopAt) { plopAt = now + 90; sTone([520 + Math.random() * 260], 'sine', 0.018); }
+}
+function fallsUpdate(dt) {
+  for (let i = falls.length - 1; i >= 0; i--) {
+    const f = falls[i];
+    if (f.delay > 0) { f.delay -= dt; continue; }
+    f.o.visible = true;
+    f.vy = Math.max(-f.term, f.vy - f.g * dt); f.y += f.vy * dt;
+    if (f.y > 0) { fallPose(f); continue; }
+    f.y = 0; fallPose(f); if (!f.quiet) plop(f.o);
+    if (!f.keep) f.o.parent.remove(f.o);
+    falls.splice(i, 1);
+  }
+  for (let i = showers.length - 1; i >= 0; i--) {   // instanced noodles: one mesh, every instance falls on its own delay
+    const s = showers[i], m = s.m, base = m.userData.base; s.t += dt; let busy = false;
+    for (let k = 0; k < base.length; k++) {
+      const u = s.t - s.d[k], y = u < 0 ? 60 : Math.max(0, s.h - 0.5 - 0.5 * 9 * u * u - 0.5 * u);
+      if (s.done[k]) continue; busy = true;
+      _fm.copy(base[k]); _fm.elements[13] += y; m.setMatrixAt(k, _fm);
+      if (y === 0) { s.done[k] = 1; if (k % 5 === 0) { _fw.set(base[k].elements[12], 0, base[k].elements[14]); m.localToWorld(_fw); spray(_fw, 1, _sy); sTone([300 + Math.random() * 120], 'sine', 0.02); } }
+    }
+    m.instanceMatrix.needsUpdate = true;
+    if (!busy) showers.splice(i, 1);
+  }
+}
+function fallsReset() {
+  for (const f of falls) { f.y = 0; f.o.visible = true; fallPose(f); if (!f.keep) f.o.parent.remove(f.o); }
+  falls.length = 0; showers.length = 0; potPepper.clear();
+}
+function shower(m, h, span) {
+  const n = m.userData.base.length, d = []; for (let k = 0; k < n; k++) { d.push(Math.random() * span); _fm.copy(m.userData.base[k]); _fm.elements[13] += 60; m.setMatrixAt(k, _fm); }
+  m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; showers.push({ m, h, d, t: 0, done: new Uint8Array(n) });
+}
+function sprinkle(geo, mat, n, spread, keep, o2) {   // a pinch of loose grains aimed at one spot of the pot
+  const a = Math.random() * 6.283, d = Math.random() * (POT.r - 0.9), cx = Math.cos(a) * d, cz = Math.sin(a) * d;
+  for (let i = 0; i < n; i++) {
+    const b = Math.random() * 6.283, e = Math.sqrt(Math.random()) * spread, m = new THREE.Mesh(geo, mat);
+    m.position.set(cx + Math.cos(b) * e, 0.008, cz + Math.sin(b) * e); m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); m.renderOrder = 4;
+    const stay = keep && potPepper.children.length < 80;
+    (stay ? potPepper : potExtras).add(m);
+    dropIn(m, Object.assign({ keep: stay, delay: Math.random() * 0.4, h: 3.2 + Math.random() * 0.5, spin: 4 }, o2));
+  }
+}
+function flutter(group, h, o2) { for (const c of group.children) dropIn(c, Object.assign({ delay: Math.random() * 0.5, h: h + Math.random() * 0.6, g: 6, term: 2.6, wob: 0.22, spin: 5 }, o2)); }
 // props on the table next to the hob
 {
   const g = new THREE.Group(); g.position.set(3.4, POT.y0 - 0.2, 0.2); potGroup.add(g);
@@ -34,6 +99,7 @@ let potNoodles = null, potLovage = null, potParsley = null;
 }
 function seasonReset() {
   Object.assign(season, { salt: 0, pepper: 0, lovageAt: -1, noodle: null, noodleC: 0, noodleSt: 0, parsley: null });
+  fallsReset();
   for (const m of [potNoodles, potLovage, potParsley]) if (m) potExtras.remove(m);
   potNoodles = potLovage = potParsley = null; noodleMat.color.setHex(NOODLE_COL[0]);
   shelfHud();
@@ -58,19 +124,19 @@ function addSeason(kind) {
   if (kind === 'parsley') {
     if (soup.phase === 'cook') {
       season.parsley = 'pot';
-      if (!potParsley) { potParsley = flecks(POT.r - 0.35, 40, 85, 1, dullMat); potExtras.add(potParsley); }
+      if (!potParsley) { potParsley = flecks(POT.r - 0.35, 40, 85, 1.5, dullMat); potExtras.add(potParsley); flutter(potParsley, 2.8, { wob: 0.12 }); }
       soupHint('A petrezselyemzöld a forró lében megfakul. Frissen a csészékre szórva a legszebb.');
     } else {
       if (!CUPS.list.some(c => c.shown)) return soupHint('Előbb merj levest a csészékbe.');
-      season.parsley = 'cups'; for (const c of CUPS.list) c.herb.visible = c.shown > 0;
+      season.parsley = 'cups'; for (const c of CUPS.list) if (c.shown > 0) { c.herb.visible = true; flutter(c.herb, 1.5, { wob: 0.04, term: 2, quiet: true }); }
     }
     sTone([520], 'sine', 0.04); return shelfHud();
   }
   if (soup.phase !== 'cook') return soupHint('Már levetted a tűzről, ezt főzés közben kellett volna.');
-  if (kind === 'salt') { season.salt++; spray(new V3(POT.x, LIQ_Y + 1.2, POT.z), 6, _sy); }
-  else if (kind === 'pepper') { season.pepper++; spray(new V3(POT.x, LIQ_Y + 1.2, POT.z), 3, _sy); }
-  else if (kind === 'lovage') { if (season.lovageAt >= 0) return; season.lovageAt = soup.t; potLovage = flecks(POT.r - 0.5, 7, 87, 3.4, lovageMat); potExtras.add(potLovage); }
-  else { if (season.noodle) return; season.noodle = kind; season.noodleC = 0; season.noodleSt = 0; potNoodles = noodleBits(kind, kind === 'metelt' ? 80 : 46, POT.r - 0.3, 89); potExtras.add(potNoodles); }
+  if (kind === 'salt') { season.salt++; sprinkle(saltGeo, saltMat, 24, 0.3, false); }
+  else if (kind === 'pepper') { season.pepper++; sprinkle(pepGeo, pepMat, 14, 0.75, true); sCrunch(0.25); }
+  else if (kind === 'lovage') { if (season.lovageAt >= 0) return; season.lovageAt = soup.t; potLovage = flecks(POT.r - 0.5, 7, 87, 3.4, lovageMat); potExtras.add(potLovage); flutter(potLovage, 3, { wob: 0.3, term: 2.2 }); }
+  else { if (season.noodle) return; season.noodle = kind; season.noodleC = 0; season.noodleSt = 0; potNoodles = noodleBits(kind, kind === 'metelt' ? 80 : 46, POT.r - 0.3, 89); potExtras.add(potNoodles); shower(potNoodles, 3.6, 0.9); }
   sTone([460], 'sine', 0.04); shelfHud();
 }
 const saltWord = () => (season.salt < 2 ? 'sótlan' : season.salt <= 4 ? 'jól sózott' : 'sós');
