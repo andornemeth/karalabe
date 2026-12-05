@@ -84,7 +84,13 @@ function sprinkle(geo, mat, n, spread, keep, o2) {   // a pinch of loose grains 
     dropIn(m, Object.assign({ keep: stay, delay: Math.random() * 0.4, h: 3.2 + Math.random() * 0.5, spin: 4 }, o2));
   }
 }
-function cupHerbs(c) { flutter(c.herb, 2.6, { wob: 0.05, term: 1.7, big: 3, delay: 0 }); c.herb.children.forEach((m, i) => { falls[falls.length - 1 - i].delay = c.i * 0.18 + Math.random() * 0.6; }); }
+function sprinkleCup(ci) {   // a tap on a filled cup: fresh parsley on that one cup only
+  const c = CUPS.list[ci];
+  if (soup.phase !== 'ladle' || c.herbOn) return;
+  if (!c.shown) return soupHint('Ez a csésze még üres. Előbb merj bele levest.');
+  c.herbOn = c.herb.visible = true; sTone([520], 'sine', 0.04); soupHud(true);
+  flutter(c.herb, 2.6, { wob: 0.05, term: 1.7, big: 3 });
+}
 function flutter(group, h, o2) { for (const c of group.children) dropIn(c, Object.assign({ delay: Math.random() * 0.5, h: h + Math.random() * 0.6, g: 6, term: 2.6, wob: 0.22, spin: 5 }, o2)); }
 // props on the table next to the hob
 {
@@ -112,7 +118,7 @@ function shelfHud() {
   $('sLovage').classList.toggle('used', season.lovageAt >= 0);
   $('sMetelt').classList.toggle('used', season.noodle === 'metelt'); $('sCsipetke').classList.toggle('used', season.noodle === 'csipetke');
   $('sMetelt').disabled = $('sCsipetke').disabled = !!season.noodle; $('sLovage').disabled = season.lovageAt >= 0;
-  $('sParsley').classList.toggle('used', !!season.parsley); $('sParsley').disabled = season.parsley === 'cups';
+  $('sParsley').classList.toggle('used', !!season.parsley);
 }
 function seasonUpdate(cdt, after) {
   potExtras.rotation.y = -soup.spin * 0.7;
@@ -128,10 +134,7 @@ function addSeason(kind) {
       season.parsley = 'pot';
       if (!potParsley) { potParsley = flecks(POT.r - 0.35, 40, 85, 1.5, dullMat); potExtras.add(potParsley); flutter(potParsley, 3, { wob: 0.15, big: 2, term: 2.2 }); }
       soupHint('A petrezselyemzöld a forró lében megfakul. Frissen a csészékre szórva a legszebb.');
-    } else {
-      if (!CUPS.list.some(c => c.shown)) return soupHint('Előbb merj levest a csészékbe.');
-      season.parsley = 'cups'; for (const c of CUPS.list) if (c.shown > 0) { c.herb.visible = true; cupHerbs(c); }
-    }
+    } else return soupHint('Koppints arra a megtöltött csészére, amelyikre petrezselymet szórnál.');
     sTone([520], 'sine', 0.04); return shelfHud();
   }
   if (soup.phase !== 'cook') return soupHint('Már levetted a tűzről, ezt főzés közben kellett volna.');
@@ -162,9 +165,10 @@ function seasonScore() {
   const s = season.salt, p = season.pepper, la = lovageAge();
   let pts = (s >= 2 && s <= 4 ? 80 : s === 1 || s === 5 ? 40 : 0) + (p >= 1 && p <= 2 ? 30 : p === 0 || p === 3 ? 15 : 0);
   pts += la < 0 ? 0 : 60 * Math.min(1, la / 40);
-  pts += season.parsley === 'cups' ? 30 : season.parsley === 'pot' ? 10 : 0;
+  const filled = CUPS.list.filter(c => c.ladles), herbed = filled.filter(c => c.herbOn).length;
+  pts += herbed ? 30 * herbed / filled.length : season.parsley === 'pot' ? 10 : 0;
   pts += !season.noodle ? 0 : season.noodleSt === 1 ? 100 : 30;
-  const text = [saltWord(), p >= 4 ? 'túl borsos' : p ? 'borsos' : 'bors nélkül', la < 0 ? 'lestyán nélkül' : la < 40 ? 'kevés lestyáníz' : 'lestyános', season.parsley === 'cups' ? 'friss petrezselyem' : season.parsley === 'pot' ? 'fakó petrezselyem' : ''].filter(Boolean).join(', ');
+  const text = [saltWord(), p >= 4 ? 'túl borsos' : p ? 'borsos' : 'bors nélkül', la < 0 ? 'lestyán nélkül' : la < 40 ? 'kevés lestyáníz' : 'lestyános', herbed ? `friss petrezselyem ${herbed} csészén` : season.parsley === 'pot' ? 'fakó petrezselyem' : ''].filter(Boolean).join(', ');
   return { pts, text, noodle: season.noodle ? `${NOODLE[season.noodle].name}, ${['kemény', 'jó', 'szétfőtt'][season.noodleSt]}` : 'nincs' };
 }
 $('sSalt').onclick = () => addSeason('salt'); $('sPepper').onclick = () => addSeason('pepper'); $('sLovage').onclick = () => addSeason('lovage');

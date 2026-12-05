@@ -165,7 +165,10 @@ function stirStart(e) {
   if (!soup.active || game.state !== 'play' || (soup.phase !== 'cook' && soup.phase !== 'ladle')) return false;
   rayAt(e.clientX, e.clientY);
   const hits = ray.intersectObjects([potMesh, liquid, ...pieces.map(p => p.mesh)], false);
-  if (!hits.length || (hits[0].object !== potMesh && hits[0].object !== liquid)) return false;
+  if (!hits.length || (hits[0].object !== potMesh && hits[0].object !== liquid)) {
+    const ci = soup.phase === 'ladle' ? cupAt(e.clientX, e.clientY) : -1; if (ci < 0) return false;
+    soup.stir = { kind: 'tap', ci, x: e.clientX, y: e.clientY, moved: 0 }; return true;
+  }
   const c = toScreen(POT.x, LIQ_Y, POT.z);
   soup.stir = { kind: soup.phase === 'ladle' ? 'ladle' : 'stir', x: e.clientX, y: e.clientY, a: Math.atan2(e.clientY - c[1], e.clientX - c[0]), moved: 0, t: performance.now(), from: onPlane(e.clientX, e.clientY, LIQ_Y) };
   if (soup.stir.kind === 'ladle') { ladle.visible = true; ladleTo(e.clientX, e.clientY); }
@@ -174,6 +177,7 @@ function stirStart(e) {
 function stirMove(e) {
   const s = soup.stir;
   s.moved += Math.hypot(e.clientX - s.x, e.clientY - s.y); s.x = e.clientX; s.y = e.clientY;
+  if (s.kind === 'tap') return;
   if (s.kind === 'ladle') return ladleTo(e.clientX, e.clientY);
   const c = toScreen(POT.x, LIQ_Y, POT.z), a = Math.atan2(e.clientY - c[1], e.clientX - c[0]);
   let d = a - s.a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
@@ -183,6 +187,7 @@ function stirMove(e) {
 function stirEnd(e) {
   const s = soup.stir; stirCancel();
   if (e.type === 'pointercancel') return;
+  if (s.kind === 'tap') { if (s.moved < 16) sprinkleCup(s.ci); return; }
   if (s.kind === 'ladle') { const ci = cupAt(e.clientX, e.clientY); if (ci >= 0) pour(ci, s.from); else if (s.moved > 20) soupHint('Húzd a merőkanalat a fazékból egy csésze fölé.'); return; }
   if (s.moved < 10 && performance.now() - s.t < 400) toPot();   // a tap on the pot
 }
@@ -199,8 +204,8 @@ function soupCounts(id, inCups) { const n = [0, 0, 0]; for (const it of soup.ite
 function guideText() {   // always says what the next step is
   if (soup.phase === 'ladle') {
     const full = CUPS.list.filter(c => c.ladles >= 2).length;
-    if (!soup.items.some(it => it.cup < 0)) return 'Elfogyott a zöldség a fazékból. Szórj petrezselymet a csészékre, aztán nyomd meg: Kész.';
-    return `Kimerés: tedd az ujjad a fazékban úszó darabokra, és húzd egy csészére. Csészénként 2 merés fér. Tele: ${full}/4. A végén: Kész.`;
+    if (!soup.items.some(it => it.cup < 0)) return 'Elfogyott a zöldség a fazékból. Petrezselyemért koppints a csészékre, aztán nyomd meg: Kész.';
+    return `Merés: húzd az ujjad a fazékban úszó darabokról egy csészére (2 fér bele). Petrezselyem: koppints a csészére. Tele: ${full}/4. Végül: Kész.`;
   }
   if (soup.phase === 'rest') return CUPS.temp > 70 ? 'A forró csészék még főzik a levest…' : 'A leves megpihen a csészékben…';
   if (soup.cur) {

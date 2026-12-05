@@ -31,13 +31,13 @@ function cupFill(cup) {   // show the broth level for the ladles that have arriv
   cup.shown = Math.min(cup.ladles, cup.shown + 1);
   const y = cupLiqY(cup.shown), r = 0.3 + 0.16 * (y - 0.06) / 0.54;
   cup.liq.visible = cup.fat.visible = true; cup.liq.position.y = y; cup.liq.scale.setScalar(r); cup.fat.position.y = y + 0.004; cup.herb.position.y = y;
-  const had = cup.herb.visible; cup.herb.visible = season.parsley === 'cups'; if (cup.herb.visible && !had) cupHerbs(cup);
+  cup.herb.visible = cup.herbOn;
   if (cup.bits) cup.bits.position.y = y - 0.005;
 }
 function cupsReset() {
   CUPS.set = 30; CUPS.temp = 30; cupGroup.visible = false;
   $('cupSet').value = 30; $('cupSet').disabled = false; $('cupSetLbl').textContent = 30;
-  for (const c of CUPS.list) { c.ladles = 0; c.shown = 0; c.liq.visible = c.fat.visible = c.herb.visible = false; if (c.bits) { c.g.remove(c.bits); c.bits = null; } }
+  for (const c of CUPS.list) { c.ladles = 0; c.shown = 0; c.herbOn = false; c.liq.visible = c.fat.visible = c.herb.visible = false; if (c.bits) { c.g.remove(c.bits); c.bits = null; } }
 }
 // above 70 °C a cup adds this much "cooked" to what is ladled into it (0.5 at 90 °C)
 function afterCook() { return Math.max(0, (CUPS.temp - 70) / 20) * 0.5; }
