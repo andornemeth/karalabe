@@ -545,7 +545,7 @@ const pct = v => (v * 100).toFixed(1).replace('.', ',') + ' %';
 function finish(stars, score, title, text) {
   const L = lvl();
   game.state = 'result';
-  if (stars > 0) {
+  if (stars > 0 || soup.active) {
     const b = best[L.id];
     if (!b || score > b.score) { best[L.id] = { stars: Math.max(stars, b ? b.stars : 0), score }; saveBest(); }
     sTone([523, 659, 784].slice(0, stars + (stars === 3 ? 0 : 1)), 'triangle', 0.14);
@@ -553,7 +553,7 @@ function finish(stars, score, title, text) {
   $('resTitle').textContent = title; $('resText').textContent = text;
   $('resStars').innerHTML = [0, 1, 2].map(k => `<span class="${k < stars ? 'on' : ''}">★</span>`).join('');
   $('resStars').setAttribute('aria-label', `${stars} csillag a háromból`);
-  $('resScore').textContent = stars > 0 ? `${score} pont` : '';
+  $('resScore').textContent = stars > 0 || soup.active ? `${score} pont` : '';
   const list = pieces.map(p => p.vol / totalVol).sort((a, b) => b - a);
   $('resBars').innerHTML = list.map(f => `<i style="flex:${Math.max(0.02, f)}" title="${pct(f)}"></i>`).join('');
   $('btnNext').hidden = !(stars > 0 && !soup.active && game.li < LEVELS.length - 1);
@@ -770,7 +770,7 @@ $('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent 
 $('btnAgain').onclick = restart;
 $('btnNext').onclick = () => loadLevel(Math.min(LEVELS.length - 1, game.li + 1));
 $('btnResMenu').onclick = $('btnMenu').onclick;
-const RANKS = ['', 'Kukta', 'Szakács', 'Mesterszakács'];
+const RANKS = ['Kezdő kukta', 'Kukta', 'Szakács', 'Mesterszakács'];
 function renderDots() {
   const sb = best.leves; $('soupBest').textContent = sb ? `Eddigi legjobb: ${RANKS[sb.stars]} · ${sb.score} pont` : '';
 }

@@ -94,7 +94,7 @@ button.primary:hover { filter: brightness(1.08); }
 #sedBox.hot .meter i { background: #e2603a; }
 #soupBest { color: var(--honey); }
 #app.soup #lvlTask { font-size: 0.9rem; }
-@media (max-width: 700px) { #result { bottom: 128px; } #app.soup #stats .stat:nth-last-child(-n+2) { display: none; } #top { flex-wrap: wrap; } #app.soup #lvlTask { display: none; } #app.soup #task { width: 100%; } }
+@media (max-width: 700px) { #result { bottom: 76px; } #app.soup #stats .stat:nth-last-child(-n+2) { display: none; } #top { flex-wrap: wrap; } #app.soup #lvlTask { display: none; } #app.soup #task { width: 100%; } }
 #shelf { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 #shelf button { flex: none; padding: 7px 12px; font-size: 0.85rem; }
 #shelf button.used { border-color: var(--leaf); color: var(--leaf); }
@@ -139,6 +139,16 @@ button.primary:hover { filter: brightness(1.08); }
 #resRows li.guest b i { font-style: normal; color: var(--honey); letter-spacing: 1px; margin-left: 6px; }
 #resRows li.guest span { display: block; color: var(--cream); font-size: 0.9rem; }
 #vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 55%, rgba(12,7,3,.38) 100%); }
+#cheer { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); background: rgba(34,48,22,.94); border: 1px solid var(--leaf); color: var(--leaf); font-weight: 700;
+  border-radius: 99px; padding: 7px 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: pop .35s ease-out; }
+@keyframes pop { from { transform: translateX(-50%) scale(.7); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(183,220,120,.7); } 50% { box-shadow: 0 0 0 9px rgba(183,220,120,0); } }
+#btnServe.ready { background: var(--leaf); color: var(--leaf-ink); border-color: transparent; animation: pulse 1.1s infinite; }
+#app.soup .rec.good { border-style: solid; border-color: var(--leaf); color: var(--leaf); }
+#app.soup .rec.soon { border-style: solid; border-color: #e2603a; color: #f0906c; }
+#sedBox.warn .meter i { background: #e2603a; animation: blink .6s infinite alternate; }
+@keyframes blink { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { #cheer, #btnServe.ready, #sedBox.warn .meter i { animation: none; } #btnServe.ready { outline: 3px solid var(--cream); } }
 #btnMore { display: none; }
 #app.soup #btnMore { display: block; }
 #app.soup #moreMenu { display: none; position: absolute; right: 16px; bottom: calc(100% + 6px); flex-direction: column; align-items: stretch; background: rgba(28,21,15,.96); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
@@ -180,6 +190,7 @@ button.primary:hover { filter: brightness(1.08); }
   </div>
 
   <div id="toast" hidden role="status"></div>
+  <div id="cheer" hidden role="status"></div>
   <div class="bar" id="bottom">
     <div id="shelf" hidden aria-label="Fűszerpolc">
       <button id="sSalt">Só</button><button id="sPepper">Bors</button><button id="sLovage">Lestyán</button>
@@ -957,7 +968,7 @@ const pct = v => (v * 100).toFixed(1).replace('.', ',') + ' %';
 function finish(stars, score, title, text) {
   const L = lvl();
   game.state = 'result';
-  if (stars > 0) {
+  if (stars > 0 || soup.active) {
     const b = best[L.id];
     if (!b || score > b.score) { best[L.id] = { stars: Math.max(stars, b ? b.stars : 0), score }; saveBest(); }
     sTone([523, 659, 784].slice(0, stars + (stars === 3 ? 0 : 1)), 'triangle', 0.14);
@@ -965,7 +976,7 @@ function finish(stars, score, title, text) {
   $('resTitle').textContent = title; $('resText').textContent = text;
   $('resStars').innerHTML = [0, 1, 2].map(k => `<span class="${k < stars ? 'on' : ''}">★</span>`).join('');
   $('resStars').setAttribute('aria-label', `${stars} csillag a háromból`);
-  $('resScore').textContent = stars > 0 ? `${score} pont` : '';
+  $('resScore').textContent = stars > 0 || soup.active ? `${score} pont` : '';
   const list = pieces.map(p => p.vol / totalVol).sort((a, b) => b - a);
   $('resBars').innerHTML = list.map(f => `<i style="flex:${Math.max(0.02, f)}" title="${pct(f)}"></i>`).join('');
   $('btnNext').hidden = !(stars > 0 && !soup.active && game.li < LEVELS.length - 1);
@@ -1182,7 +1193,7 @@ $('btnSound').onclick = () => { audio.on = !audio.on; $('btnSound').textContent 
 $('btnAgain').onclick = restart;
 $('btnNext').onclick = () => loadLevel(Math.min(LEVELS.length - 1, game.li + 1));
 $('btnResMenu').onclick = $('btnMenu').onclick;
-const RANKS = ['', 'Kukta', 'Szakács', 'Mesterszakács'];
+const RANKS = ['Kezdő kukta', 'Kukta', 'Szakács', 'Mesterszakács'];
 function renderDots() {
   const sb = best.leves; $('soupBest').textContent = sb ? `Eddigi legjobb: ${RANKS[sb.stars]} · ${sb.score} pont` : '';
 }
@@ -1276,10 +1287,10 @@ function frame(now) {
 const POT = { x: 0.8, z: -6.8, r: 1.95, h: 1.7, y0: -0.06, liq: 1.14 };
 const SOUP = { id: 'leves', name: 'Zöldségleves', type: 'soup', maxCuts: Infinity };
 const RECIPE = ['carrot', 'parsley', 'potato', 'kohlrabi'];
-const RAW = 0.8, OVER = 1.6;           // a piece is tender while RAW <= cooked <= OVER
+const RAW = 0.8, OVER = 2.4;           // a piece is tender while RAW <= cooked <= OVER
 const doneState = c => (c < RAW ? 0 : c <= OVER ? 1 : 2);
 // phase: cook (on the heat) -> ladle (off the heat, filling cups) -> rest (cups finish the cooking) -> done
-const soup = { active: false, phase: 'cook', t: 0, sed: 0, burn: 0, state: {}, vols: {}, cur: null, items: [], spin: 0, spinV: 0, stir: null, nextAt: 0, hudAt: 0, speed: 1, restT: 0, finishAt: 0, toastT: 0, askAt: 0 };
+const soup = { active: false, phase: 'cook', t: 0, sed: 0, burn: 0, state: {}, vols: {}, cur: null, items: [], spin: 0, spinV: 0, stir: null, nextAt: 0, hudAt: 0, speed: 1, restT: 0, finishAt: 0, toastT: 0, askAt: 0, cheerT: 0, told: {} };
 const lvl = () => (soup.active ? SOUP : LEVELS[game.li]);
 const LIQ_Y = POT.y0 + POT.liq;
 const REST = 3.5;
@@ -1386,13 +1397,34 @@ function soupHint(t) {
   const el = $('toast'); el.textContent = t; el.hidden = false;
   clearTimeout(soup.toastT); soup.toastT = setTimeout(() => { el.hidden = true; }, 5000);
 }
+function cheer(t) {   // a short pat on the back; separate from the hint so neither hides the other
+  const el = $('cheer'); el.textContent = t; el.hidden = false; sTone([660, 880], 'triangle', 0.05, 0.07);
+  clearTimeout(soup.cheerT); soup.cheerT = setTimeout(() => { el.hidden = true; }, 2400);
+}
+// the pot speaks up while it cooks: tender, about to overcook, stir me, serve now
+function soupEvents() {
+  const inPot = soup.items.filter(it => it.cup < 0 && it.fly >= 1);
+  for (const id of RECIPE) {
+    const its = inPot.filter(it => it.veg.id === id), t = soup.told[id] || (soup.told[id] = {});
+    if (!its.length) continue;
+    const name = VEGS[id].name.toLowerCase();
+    if (!t.good && its.filter(it => it.st >= 1).length >= its.length * 0.6) { t.good = true; soupHint(`Megpuhult a ${name}!`); sTone([784, 988], 'sine', 0.07, 0.09); }
+    if (!t.soon && t.good && its.filter(it => it.c > OVER - 12 / it.T).length >= its.length * 0.4) { t.soon = true; soupHint(`A ${name} mindjárt szétfő! Ideje tálalni.`); sTone([330, 262], 'triangle', 0.08, 0.12); }
+  }
+  const all = RECIPE.every(id => soup.state[id] === 'pot' && soup.told[id] && soup.told[id].good), ready = all && inPot.length > 0 && inPot.filter(it => it.st === 1).length >= inPot.length * 0.8;
+  if (ready && !soup.told.ready) { soup.told.ready = true; soupHint('Minden megpuhult. Most tálalj!'); sTone([523, 659, 784], 'triangle', 0.1); }
+  $('btnServe').classList.toggle('ready', ready);
+  if (soup.sed >= 0.7 && !soup.told.sed) { soup.told.sed = true; soupHint('Kavard meg, kezd leülepedni! Körözz az ujjaddal a fazékban.'); sCrunch(0.12); }
+  if (soup.sed < 0.4) soup.told.sed = false;
+  $('sedBox').classList.toggle('warn', soup.sed >= 0.7);
+}
 function soupReset() {
   for (const it of soup.items) { scene.remove(it.mesh); it.mesh.geometry.dispose(); }
   soup.items.length = 0; soup.active = false; soup.stir = null; soup.nextAt = 0; soup.finishAt = 0; soup.cur = null; soup.phase = 'cook';
   potGroup.visible = false; spoon.visible = false; ladle.visible = false;
   cupsReset(); seasonReset();
   clearTimeout(soup.toastT); $('toast').hidden = true;
-  $('app').classList.remove('soup', 'served', 'ladle'); $('step').hidden = true; $('stages').hidden = true; $('moreMenu').classList.remove('open'); soup.askAt = 0;
+  $('app').classList.remove('soup', 'served', 'ladle'); $('step').hidden = true; $('cheer').hidden = true; clearTimeout(soup.cheerT); soup.told = {}; $('btnServe').classList.remove('ready'); $('sedBox').classList.remove('warn'); $('stages').hidden = true; $('moreMenu').classList.remove('open'); soup.askAt = 0;
   for (const id of ['recipe', 'soupTools', 'sedBox', 'cupBox', 'shelf']) $(id).hidden = true;
 }
 function startSoup(mode) {
@@ -1407,7 +1439,7 @@ function startSoup(mode) {
   $('btnPot').hidden = false; $('btnServe').textContent = 'Tálalás';
   $('lvlName').textContent = SOUP.name;
   $('lvlTask').textContent = 'Vágd fel a zöldségeket, tedd a fazékba, fűszerezd, kavard meg, és merd ki meleg csészékbe.';
-  $('lvlHint').textContent = 'A nagy darab lassabban puhul. 70 °C fölött a csésze továbbfőzi, amit belemersz.';
+  $('lvlHint').textContent = 'A nagy darab lassabban puhul. 80 °C fölött a csésze továbbfőzi, amit belemersz.';
   $('recipe').innerHTML = RECIPE.map(id => `<li><button class="rec" id="rec-${id}" data-id="${id}">${VEGS[id].short}<span class="seg"><i></i><i></i><i></i></span></button></li>`).join('');
   $('recipe').querySelectorAll('button').forEach(b => { b.onclick = () => pickVeg(b.dataset.id); });
   setView(1, true);
@@ -1445,17 +1477,21 @@ function toPot() {
     const a = Math.random() * 6.283, b = Math.random() * 6.283;
     soup.items.push({
       mesh: p.mesh, veg, vol: p.vol, ideal, com: p.com.clone(), c: 0, st: 0, cup: -1, wx: 0, wz: 0,
-      T: veg.cook * Math.max(0.4, Math.min(3, Math.pow(p.vol / ideal, 2 / 3))),   // thicker pieces take longer
+      T: veg.cook * Math.max(0.75, Math.min(1.5, Math.pow(p.vol / ideal, 0.5))),   // thicker pieces take longer
       r: Math.sqrt(Math.random()) * (POT.r - 0.6), th: Math.random() * 6.283, depth: 0.02 + Math.random() * 0.3, ph: Math.random() * 6,
       q0: p.mesh.quaternion.clone(), q1: new Q4().setFromEuler(new THREE.Euler(Math.sin(a) * 0.6, b, Math.cos(a) * 0.6)),
       p0: p.com.clone().applyQuaternion(p.mesh.quaternion).add(p.mesh.position), fly: -i * 0.06,
     });
   });
+  { const vs = pieces.map(p => p.vol), mean = vs.reduce((a, v) => a + v, 0) / vs.length; if (vs.length >= Math.max(3, veg.n - 3) && vs.length <= veg.n + 3 && Math.max(...vs.map(v => Math.abs(v / mean - 1))) < 0.4) cheer('Szép egyforma darabok!'); }
   pieces.length = 0;
   soup.state[veg.id] = 'pot'; soup.cur = null; soup.nextAt = performance.now() + 900;
   hud(); soupHud(true);
 }
-function stirBy(d) { soup.spinV += d * 2.2; soup.sed = Math.max(0, soup.sed - Math.abs(d) / (Math.PI * 5)); }
+function stirBy(d) {
+  const was = soup.sed; soup.spinV += d * 2.2; soup.sed = Math.max(0, soup.sed - Math.abs(d) / (Math.PI * 3));
+  if (was >= 0.5 && soup.sed < 0.5) cheer('Jókor kavartál!');
+}
 
 // ---------- pointer on the pot: stir while cooking, ladle after ----------
 const _sp = new V3(), _sq = new Q4(), _sy = new V3(0, 1, 0);
@@ -1512,7 +1548,7 @@ function guideText() {   // always says what the next step is
     if (!soup.items.some(it => it.cup < 0)) return 'Elfogyott a zöldség a fazékból. Petrezselyemért koppints a csészékre, aztán nyomd meg: Kész.';
     return `Merés: húzd az ujjad a fazékban úszó darabokról egy csészére (2 fér bele). Petrezselyem: koppints a csészére. Tele: ${full}/4. Végül: Kész.`;
   }
-  if (soup.phase === 'rest') return CUPS.temp > 70 ? 'A forró csészék még főzik a levest…' : 'A leves megpihen a csészékben…';
+  if (soup.phase === 'rest') return CUPS.temp > 80 ? 'A forró csészék még főzik a levest…' : 'A leves megpihen a csészékben…';
   if (soup.cur) {
     const v = VEGS[soup.cur];
     if (pieces.some(p => p.stalks.length)) return 'Előbb a nyelek: húzz vízszintes vonalat a karalábé levélnyeleinek tövénél, aztán darabold fel.';
@@ -1533,7 +1569,8 @@ function soupHud(force) {
   for (const id of RECIPE) {
     const b = $('rec-' + id); if (!b) continue;
     const st = soup.state[id], n = soupCounts(id);
-    b.className = 'rec ' + st;
+    const told = soup.told[id] || {};
+    b.className = 'rec ' + st + (st === 'pot' && soup.phase === 'cook' ? (told.soon ? ' soon' : told.good ? ' good' : '') : '');
     const txt = st === 'todo' ? (soup.phase === 'cook' ? VEGS[id].task : 'kimaradt') : st === 'board' ? `${VEGS[id].task} · a deszkán` : `${n[0]} nyers · ${n[1]} jó · ${n[2]} szétfőtt`;
     b.title = `${VEGS[id].name}: ${txt}`; b.setAttribute('aria-label', b.title);
     for (let k = 0; k < 3; k++) b.lastChild.children[k].style.flexGrow = st === 'pot' ? n[k] : 0;
@@ -1576,7 +1613,7 @@ function soupUpdate(dt, now) {
     it.c += cdt / it.T; setCooked(it);
   }
   if (landed && cooking) {
-    soup.t += cdt; soup.sed = Math.min(1, soup.sed + cdt / 30);
+    soup.t += cdt; soup.sed = Math.min(1, soup.sed + cdt / 50);
     if (soup.sed >= 1) soup.burn += cdt;
   }
   seasonUpdate(landed ? cdt : 0, after); fallsUpdate(dt); brothU.uT.value = now * 0.001 * (cooking ? 1 : 0.35);
@@ -1598,6 +1635,7 @@ function soupUpdate(dt, now) {
     s.position.set(u.x + Math.sin(u.t * 5 + u.z) * 0.25, LIQ_Y + 0.3 + u.t * 3.2, u.z);
     s.scale.setScalar(0.9 + u.t * 2.2); s.material.opacity = Math.sin(Math.PI * u.t) * 0.22 * (0.5 + act * 0.5);
   }
+  if (cooking) soupEvents(); else $('btnServe').classList.remove('ready');
   if (playing) soupHud(false);
 }
 
@@ -1623,7 +1661,7 @@ function startRest() {
   if (soup.phase !== 'ladle') return;
   soup.phase = 'rest'; soupHud(true); soup.restT = 0; soup.finishAt = 0; stirCancel();
   const k = camera.aspect < 1;
-  cam.tTarget.set(CUPS.x + (k ? 0 : 1.9), 0.3, CUPS.z + (k ? 3.4 : 0.2)); cam.tEl = 0.95; cam.tAz = 0; cam.tK = k ? 1.0 : 1.15; cam.zoom = 1;
+  cam.tTarget.set(CUPS.x + (k ? 0 : 1.9), 0.3, CUPS.z + (k ? 5.2 : 0.2)); cam.tEl = 0.95; cam.tAz = 0; cam.tK = k ? 1.0 : 1.15; cam.zoom = 1;
 }
 const GUESTS = ['Nagymama', 'Zsófi', 'Bence', 'Feri bácsi'];
 const PRAISE = ['Pont ilyet főzött az én nagymamám is.', 'Ez nagyon finom, kérek még!', 'Szép tiszta leves, minden falat puha.', 'Ilyet rég ettem, le a kalappal.'];
@@ -1634,7 +1672,7 @@ function guestSays(c, i, se, T, burnt) {   // -> [stars 0..5, sentence]
   const worst = st => { const o = {}; for (const it of its) if (it.st === st) o[it.veg.id] = (o[it.veg.id] || 0) + it.vol; const k = Object.keys(o).sort((x, y) => o[y] - o[x])[0]; return k && VEGS[k].name.toLowerCase(); };
   const kinds = new Set(its.map(it => it.veg.id)).size, warm = Math.max(0, Math.min(1, (T - 40) / 15));
   const s = (V ? 0.45 * vol(1) / V + 0.15 * Math.min(1, kinds / 3) : 0) + 0.15 * warm + 0.15 * Math.min(1, se.pts / 270) + 0.1 * c.ladles / 2;
-  const stars = Math.max(1, Math.min(5, Math.round(5 * s) - (burnt > 60 ? 1 : 0)));
+  const stars = Math.max(2, Math.min(5, Math.round(5 * s) - (burnt > 60 ? 1 : 0)));
   const say = [];
   if (!V) say.push('Nekem csak lé jutott, zöldség nélkül.');
   if (V && vol(0) / V > 0.25) say.push(`A ${worst(0)} még roppant a fogam alatt.`);
@@ -1647,17 +1685,26 @@ function guestSays(c, i, se, T, burnt) {   // -> [stars 0..5, sentence]
   if (season.lovageAt < 0) say.push('Valami zöldfűszer hiányzik belőle.');
   if (V && kinds < 3) say.push('Nem jutott bele mindenféle zöldség.');
   if (season.noodle && season.noodleSt !== 1) say.push(season.noodleSt ? 'A tészta szétázott benne.' : 'A tészta még kemény.');
-  // each guest names one of the two biggest complaints; a happy guest praises first, and not everyone repeats the same line
+  // every guest finds something good first, then at most one complaint (one of the two biggest, so they do not all repeat it)
+  const topOf = st => { const o = {}; for (const it of its) if (it.st === st) o[it.veg.id] = (o[it.veg.id] || 0) + it.vol; const k = Object.keys(o).sort((x, y) => o[y] - o[x])[0]; return k && VEGS[k].name.toLowerCase(); };
+  const good = [];
+  if (V && vol(1) / V >= 0.5) good.push(`A ${topOf(1)} pont jó puha.`);
+  if (T >= 55) good.push('Jó meleg volt.');
+  if (season.salt >= 2 && season.salt <= 4) good.push('Szépen sóztad.');
+  if (c.herbOn) good.push('A friss petrezselyem jólesett rajta.');
+  if (season.noodle && season.noodleSt === 1) good.push('A tészta pont jó benne.');
+  if (lovageAge() >= 40) good.push('Érezni rajta a lestyánt.');
+  if (V && kinds >= 3) good.push('Jutott bele mindenféle.');
+  if (!good.length) good.push('Köszönöm, hogy főztél nekem.');
   const gripe = say[i % 2] || (stars >= 4 ? '' : say[0]) || '';
-  let t = !gripe ? PRAISE[i] : stars >= 4 ? `Ízlett! ${gripe}` : gripe;
-  if (c.herbOn) t += ' A friss petrezselyem jólesett rajta.';
+  const t = !gripe ? `${PRAISE[i]} ${good[i % good.length]}` : `${good[i % good.length]} De ${gripe[0].toLowerCase()}${gripe.slice(1)}`;
   return [stars, t];
 }
 function finishSoup() {
   soup.phase = 'done';
   const inCups = soup.items.filter(it => it.cup >= 0), cups = CUPS.list;
   let V = 0, good = 0, bite = 0;
-  for (const it of inCups) { V += it.vol; if (it.st === 1) good += it.vol; const k = it.vol / it.ideal; if (k >= 0.45 && k <= 1.8) bite += it.vol; }
+  for (const it of inCups) { V += it.vol; if (it.st === 1) good += it.vol; const k = it.vol / it.ideal; if (k >= 0.35 && k <= 2.4) bite += it.vol; }
   const complete = RECIPE.reduce((s, id) => s + (soup.vols[id] ? Math.min(1, soup.items.filter(it => it.veg.id === id).reduce((a, it) => a + it.vol, 0) / soup.vols[id]) : 0), 0) / RECIPE.length;
   const g = V ? good / V : 0, b = V ? bite / V : 0;
   const vegPts = 500 * complete * (0.7 * g + 0.3 * b);
@@ -1670,17 +1717,24 @@ function finishSoup() {
   const spread = mean ? Math.sqrt(vols.reduce((a, v) => a + (v - mean) ** 2, 0) / cups.length) / mean : 1;
   const fill = cups.reduce((s, c) => s + c.ladles, 0) / (cups.length * 2);
   const cupPts = 80 * warm * fill + 60 * variety + 60 * fill * Math.max(0, 1 - spread);
-  const burnt = Math.min(300, Math.round(soup.burn * 12));
+  const burnt = Math.min(150, Math.round(soup.burn * 6));
   const score = Math.max(0, Math.round(vegPts + se.pts + cupPts) - burnt);
+  soup.last = { vegPts, g, b, complete, se: se.pts, cupPts, warm, fill, variety, spread, burnt };
   const stars = score >= 800 ? 3 : score >= 600 ? 2 : score >= 380 ? 1 : 0;
+  // what went best, and one thing to try next time
+  const rawV = inCups.filter(it => it.st === 0).reduce((x, it) => x + it.vol, 0), overV = inCups.filter(it => it.st === 2).reduce((x, it) => x + it.vol, 0);
+  const wins = [[g, 'A zöldségek puhaságát jól eltaláltad.'], [se.pts / 200, 'Az ízesítés jól sikerült.'], [b * 0.9, 'Szépen, egyformán vágtál.'], [warm * fill * 0.95, 'Mindenki meleg, teli csészét kapott.']].sort((x, y) => y[0] - x[0]);
   const tips = [];
-  if (complete < 0.99) tips.push('Nem minden zöldség került a fazékba.');
-  if (V && g < 0.7) tips.push('Legközelebb kóstolj tálalás előtt: a zöldségek egy része nem volt pont jó.');
-  if (V && b < 0.6) tips.push('A darabok mérete messze volt a kanálnyi falattól.');
-  if (T > 70) tips.push('A forró csésze továbbfőzte, amit belemertél.');
-  if (burnt) tips.push(`Leülepedett, mert nem kavartad: −${burnt} pont.`);
-  const text = tips.length ? tips.slice(0, 2).join(' ') : 'Mind a négy vendég elégedetten kanalazott.';
-  finish(stars, score, stars ? `Rangod: ${RANKS[stars]}` : 'Ez most nem sikerült', text);
+  if (complete < 0.99) tips.push('tegyél bele minden zöldséget.');
+  if (V && g < 0.7) tips.push(overV > rawV ? 'tálalj hamarabb, amikor a Tálalás gomb zölden lüktet.' : 'hagyd tovább főni, vagy vágd kisebbre a darabokat.');
+  if (burnt) tips.push('kavard meg, amikor a leülepedés csíkja megtelik.');
+  if (T < 55) tips.push('melegítsd elő a csészéket legalább 55 fokra.');
+  if (season.salt < 2 || season.salt > 4) tips.push('két-három csipet só kell bele.');
+  if (V && b < 0.6) tips.push('vágj nagyjából egyforma, kanálnyi darabokat.');
+  if (fill < 0.9) tips.push('mindegyik csészébe merj kétszer.');
+  const prev = best.leves ? best.leves.score : -1;
+  const text = (prev >= 0 && score > prev ? 'Új legjobb eredmény! ' : '') + (wins[0][0] >= 0.5 ? wins[0][1] + ' ' : '') + (tips.length ? `Legközelebb: ${tips[0]}` : 'Mind a négy vendég elégedetten kanalazott.');
+  finish(stars, score, `Rangod: ${RANKS[stars]}`, text);
   // the four guests: each tastes their own cup
   const rows = cups.map((c, i) => guestSays(c, i, se, T, burnt));
   $('resRows').innerHTML = rows.map((r, i) => `<li class="guest"><b>${GUESTS[i]}<i aria-label="${r[0]} csillag az ötből">${'★'.repeat(r[0])}${'☆'.repeat(5 - r[0])}</i></b><span>„${r[1]}”</span></li>`).join('');
@@ -1737,8 +1791,8 @@ function cupsReset() {
   $('cupSet').value = 30; $('cupSet').disabled = false; $('cupSetLbl').textContent = 30;
   for (const c of CUPS.list) { c.ladles = 0; c.shown = 0; c.herbOn = false; c.liq.visible = c.fat.visible = c.herb.visible = false; if (c.bits) { c.g.remove(c.bits); c.bits = null; } }
 }
-// above 70 °C a cup adds this much "cooked" to what is ladled into it (0.5 at 90 °C)
-function afterCook() { return Math.max(0, (CUPS.temp - 70) / 20) * 0.5; }
+// above 80 °C a cup adds this much "cooked" to what is ladled into it (0.3 at 90 °C)
+function afterCook() { return Math.max(0, (CUPS.temp - 80) / 10) * 0.3; }
 function cupsUpdate(dt) {
   CUPS.temp += (CUPS.set - CUPS.temp) * (1 - Math.exp(-dt * soup.speed / 7));
   const h = Math.max(0, Math.min(1, (CUPS.temp - 30) / 60));
@@ -1918,9 +1972,9 @@ function addSeason(kind) {
     sTone([520], 'sine', 0.04); return shelfHud();
   }
   if (soup.phase !== 'cook') return soupHint('Már levetted a tűzről, ezt főzés közben kellett volna.');
-  if (kind === 'salt') { season.salt++; sprinkle(saltGeo, saltMat, 24, 0.3, false); }
+  if (kind === 'salt') { season.salt++; if (season.salt === 3) cheer('Így pont jó sós.'); sprinkle(saltGeo, saltMat, 24, 0.3, false); }
   else if (kind === 'pepper') { season.pepper++; sprinkle(pepGeo, pepMat, 14, 0.75, true); sCrunch(0.25); }
-  else if (kind === 'lovage') { if (season.lovageAt >= 0) return; season.lovageAt = soup.t; potLovage = flecks(POT.r - 0.5, 7, 87, 3.4, lovageMat); potExtras.add(potLovage); flutter(potLovage, 3, { wob: 0.3, term: 2.2 }); }
+  else if (kind === 'lovage') { if (season.lovageAt >= 0) return; season.lovageAt = soup.t; if (soup.t < 25) cheer('Jókor ment bele a lestyán.'); potLovage = flecks(POT.r - 0.5, 7, 87, 3.4, lovageMat); potExtras.add(potLovage); flutter(potLovage, 3, { wob: 0.3, term: 2.2 }); }
   else { if (season.noodle) return; season.noodle = kind; season.noodleC = 0; season.noodleSt = 0; potNoodles = noodleBits(kind, kind === 'metelt' ? 80 : 46, POT.r - 0.3, 89); potExtras.add(potNoodles); shower(potNoodles, 3.6, 0.9); }
   sTone([460], 'sine', 0.04); shelfHud();
 }

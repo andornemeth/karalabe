@@ -138,9 +138,9 @@ function addSeason(kind) {
     sTone([520], 'sine', 0.04); return shelfHud();
   }
   if (soup.phase !== 'cook') return soupHint('Már levetted a tűzről, ezt főzés közben kellett volna.');
-  if (kind === 'salt') { season.salt++; sprinkle(saltGeo, saltMat, 24, 0.3, false); }
+  if (kind === 'salt') { season.salt++; if (season.salt === 3) cheer('Így pont jó sós.'); sprinkle(saltGeo, saltMat, 24, 0.3, false); }
   else if (kind === 'pepper') { season.pepper++; sprinkle(pepGeo, pepMat, 14, 0.75, true); sCrunch(0.25); }
-  else if (kind === 'lovage') { if (season.lovageAt >= 0) return; season.lovageAt = soup.t; potLovage = flecks(POT.r - 0.5, 7, 87, 3.4, lovageMat); potExtras.add(potLovage); flutter(potLovage, 3, { wob: 0.3, term: 2.2 }); }
+  else if (kind === 'lovage') { if (season.lovageAt >= 0) return; season.lovageAt = soup.t; if (soup.t < 25) cheer('Jókor ment bele a lestyán.'); potLovage = flecks(POT.r - 0.5, 7, 87, 3.4, lovageMat); potExtras.add(potLovage); flutter(potLovage, 3, { wob: 0.3, term: 2.2 }); }
   else { if (season.noodle) return; season.noodle = kind; season.noodleC = 0; season.noodleSt = 0; potNoodles = noodleBits(kind, kind === 'metelt' ? 80 : 46, POT.r - 0.3, 89); potExtras.add(potNoodles); shower(potNoodles, 3.6, 0.9); }
   sTone([460], 'sine', 0.04); shelfHud();
 }

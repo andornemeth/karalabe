@@ -94,7 +94,7 @@ button.primary:hover { filter: brightness(1.08); }
 #sedBox.hot .meter i { background: #e2603a; }
 #soupBest { color: var(--honey); }
 #app.soup #lvlTask { font-size: 0.9rem; }
-@media (max-width: 700px) { #result { bottom: 128px; } #app.soup #stats .stat:nth-last-child(-n+2) { display: none; } #top { flex-wrap: wrap; } #app.soup #lvlTask { display: none; } #app.soup #task { width: 100%; } }
+@media (max-width: 700px) { #result { bottom: 76px; } #app.soup #stats .stat:nth-last-child(-n+2) { display: none; } #top { flex-wrap: wrap; } #app.soup #lvlTask { display: none; } #app.soup #task { width: 100%; } }
 #shelf { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 #shelf button { flex: none; padding: 7px 12px; font-size: 0.85rem; }
 #shelf button.used { border-color: var(--leaf); color: var(--leaf); }
@@ -139,6 +139,16 @@ button.primary:hover { filter: brightness(1.08); }
 #resRows li.guest b i { font-style: normal; color: var(--honey); letter-spacing: 1px; margin-left: 6px; }
 #resRows li.guest span { display: block; color: var(--cream); font-size: 0.9rem; }
 #vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 55%, rgba(12,7,3,.38) 100%); }
+#cheer { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); background: rgba(34,48,22,.94); border: 1px solid var(--leaf); color: var(--leaf); font-weight: 700;
+  border-radius: 99px; padding: 7px 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: pop .35s ease-out; }
+@keyframes pop { from { transform: translateX(-50%) scale(.7); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(183,220,120,.7); } 50% { box-shadow: 0 0 0 9px rgba(183,220,120,0); } }
+#btnServe.ready { background: var(--leaf); color: var(--leaf-ink); border-color: transparent; animation: pulse 1.1s infinite; }
+#app.soup .rec.good { border-style: solid; border-color: var(--leaf); color: var(--leaf); }
+#app.soup .rec.soon { border-style: solid; border-color: #e2603a; color: #f0906c; }
+#sedBox.warn .meter i { background: #e2603a; animation: blink .6s infinite alternate; }
+@keyframes blink { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { #cheer, #btnServe.ready, #sedBox.warn .meter i { animation: none; } #btnServe.ready { outline: 3px solid var(--cream); } }
 #btnMore { display: none; }
 #app.soup #btnMore { display: block; }
 #app.soup #moreMenu { display: none; position: absolute; right: 16px; bottom: calc(100% + 6px); flex-direction: column; align-items: stretch; background: rgba(28,21,15,.96); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
@@ -180,6 +190,7 @@ button.primary:hover { filter: brightness(1.08); }
   </div>
 
   <div id="toast" hidden role="status"></div>
+  <div id="cheer" hidden role="status"></div>
   <div class="bar" id="bottom">
     <div id="shelf" hidden aria-label="Fűszerpolc">
       <button id="sSalt">Só</button><button id="sPepper">Bors</button><button id="sLovage">Lestyán</button>

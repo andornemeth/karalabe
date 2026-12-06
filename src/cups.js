@@ -41,8 +41,8 @@ function cupsReset() {
   $('cupSet').value = 30; $('cupSet').disabled = false; $('cupSetLbl').textContent = 30;
   for (const c of CUPS.list) { c.ladles = 0; c.shown = 0; c.herbOn = false; c.liq.visible = c.fat.visible = c.herb.visible = false; if (c.bits) { c.g.remove(c.bits); c.bits = null; } }
 }
-// above 70 °C a cup adds this much "cooked" to what is ladled into it (0.5 at 90 °C)
-function afterCook() { return Math.max(0, (CUPS.temp - 70) / 20) * 0.5; }
+// above 80 °C a cup adds this much "cooked" to what is ladled into it (0.3 at 90 °C)
+function afterCook() { return Math.max(0, (CUPS.temp - 80) / 10) * 0.3; }
 function cupsUpdate(dt) {
   CUPS.temp += (CUPS.set - CUPS.temp) * (1 - Math.exp(-dt * soup.speed / 7));
   const h = Math.max(0, Math.min(1, (CUPS.temp - 30) / 60));
