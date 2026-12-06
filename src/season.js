@@ -6,13 +6,13 @@ const NOODLE_COL = [0xf3e2a0, 0xf6cf5e, 0xfff3d2];
 const lovageMat = new THREE.MeshStandardMaterial({ color: 0x3f7a22, roughness: 0.7, side: THREE.DoubleSide });
 const dullMat = new THREE.MeshStandardMaterial({ color: 0x76804a, roughness: 0.8, side: THREE.DoubleSide });   // parsley that was boiled
 function noodleBits(type, n, radius, seed) {
-  const geo = type === 'metelt' ? new THREE.TorusGeometry(0.11, 0.011, 5, 12, Math.PI * 1.2) : new THREE.SphereGeometry(0.055, 8, 6);
+  const geo = type === 'metelt' ? new THREE.TorusGeometry(0.11, 0.011, 5, 12, Math.PI * 1.2) : new THREE.IcosahedronGeometry(0.085, 1);
   const m = new THREE.InstancedMesh(geo, noodleMat, n), r = rnd(seed), o = new THREE.Object3D(), base = [];
   for (let i = 0; i < n; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * radius;
-    o.position.set(Math.cos(a) * d, -r() * 0.03, Math.sin(a) * d);
+    o.position.set(Math.cos(a) * d, type === 'metelt' ? -r() * 0.03 : 0.015 + r() * 0.02, Math.sin(a) * d);
     if (type === 'metelt') { o.rotation.set(-Math.PI / 2 + (r() - 0.5) * 0.4, 0, r() * 6.283); o.scale.set(0.7 + r() * 0.8, 0.7 + r() * 0.8, 1); }
-    else { o.rotation.set(r() * 3, r() * 3, r() * 3); o.scale.set(0.7 + r() * 0.7, 0.5 + r() * 0.4, 0.7 + r() * 0.6); }
+    else { o.rotation.set(r() * 3, r() * 3, r() * 3); o.scale.set(0.75 + r() * 0.7, 0.45 + r() * 0.3, 0.6 + r() * 0.5); }
     o.updateMatrix(); m.setMatrixAt(i, o.matrix); base.push(o.matrix.clone());
   }
   m.userData.base = base; m.renderOrder = 3; return m;
@@ -117,7 +117,7 @@ function shelfHud() {
   $('sPepper').textContent = season.pepper ? `Bors ×${season.pepper}` : 'Bors';
   $('sLovage').classList.toggle('used', season.lovageAt >= 0);
   $('sMetelt').classList.toggle('used', season.noodle === 'metelt'); $('sCsipetke').classList.toggle('used', season.noodle === 'csipetke');
-  $('sMetelt').disabled = $('sCsipetke').disabled = !!season.noodle; $('sLovage').disabled = season.lovageAt >= 0;
+  $('sLovage').disabled = season.lovageAt >= 0;
   $('sParsley').classList.toggle('used', !!season.parsley);
 }
 function seasonUpdate(cdt, after) {
@@ -141,7 +141,7 @@ function addSeason(kind) {
   if (kind === 'salt') { season.salt++; if (season.salt === 3) cheer('Így pont jó sós.'); sprinkle(saltGeo, saltMat, 24, 0.3, false); }
   else if (kind === 'pepper') { season.pepper++; sprinkle(pepGeo, pepMat, 14, 0.75, true); sCrunch(0.25); }
   else if (kind === 'lovage') { if (season.lovageAt >= 0) return; season.lovageAt = soup.t; if (soup.t < 25) cheer('Jókor ment bele a lestyán.'); potLovage = flecks(POT.r - 0.5, 7, 87, 3.4, lovageMat); potExtras.add(potLovage); flutter(potLovage, 3, { wob: 0.3, term: 2.2 }); }
-  else { if (season.noodle) return; season.noodle = kind; season.noodleC = 0; season.noodleSt = 0; potNoodles = noodleBits(kind, kind === 'metelt' ? 80 : 46, POT.r - 0.3, 89); potExtras.add(potNoodles); shower(potNoodles, 3.6, 0.9); }
+  else { if (season.noodle) return soupHint(season.noodle === kind ? `A ${NOODLE[kind].name} már benne van.` : `Már van benne ${NOODLE[season.noodle].name}. Egyféle tészta elég egy levesbe.`); season.noodle = kind; soupHint(`Benne a ${NOODLE[kind].name}. Kb. ${Math.round(NOODLE[kind].T * RAW / soup.speed)} mp alatt fő meg.`); season.noodleC = 0; season.noodleSt = 0; potNoodles = noodleBits(kind, kind === 'metelt' ? 80 : 60, POT.r - 0.3, 89); potExtras.add(potNoodles); shower(potNoodles, 3.6, 0.9); }
   sTone([460], 'sine', 0.04); shelfHud();
 }
 const saltWord = () => (season.salt < 2 ? 'sótlan' : season.salt <= 4 ? 'jól sózott' : 'sós');
