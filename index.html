@@ -138,6 +138,7 @@ button.primary:hover { filter: brightness(1.08); }
 #resRows li.guest { display: block; }
 #resRows li.guest b i { font-style: normal; color: var(--honey); letter-spacing: 1px; margin-left: 6px; }
 #resRows li.guest span { display: block; color: var(--cream); font-size: 0.9rem; }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 55%, rgba(12,7,3,.38) 100%); }
 #btnMore { display: none; }
 #app.soup #btnMore { display: block; }
 #app.soup #moreMenu { display: none; position: absolute; right: 16px; bottom: calc(100% + 6px); flex-direction: column; align-items: stretch; background: rgba(28,21,15,.96); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
@@ -155,6 +156,7 @@ button.primary:hover { filter: brightness(1.08); }
 
 <div id="app" class="menu">
   <canvas id="gl" aria-label="Konyhaasztal vágódeszkával és karalábéval"></canvas>
+  <div id="vig" aria-hidden="true"></div>
   <svg id="overlay" aria-hidden="true"><line id="guide" x1="0" y1="0" x2="0" y2="0"/></svg>
   <div id="labels" aria-hidden="true"></div>
   <div id="boot">Betöltés…</div>
@@ -422,8 +424,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x15100c);
-scene.fog = new THREE.Fog(0x15100c, 14, 30);
+const HAZE = 0x3f342b;   // the warm air of the kitchen behind the table
+scene.background = new THREE.Color(HAZE);
+scene.fog = new THREE.Fog(HAZE, 14, 44);
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
 const cam = { az: 0.5, el: 0.62, dist: 9, zoom: 1, tAz: 0.5, tEl: 0.62, target: new V3(0, 0.45, 0), tTarget: new V3(0, 0.45, 0), k: 1, tK: 1 };
 
@@ -438,22 +441,22 @@ function canvasTex(w, h, draw, repeat) {
   return t;
 }
 
-// environment for reflections: a dim kitchen with one warm lamp
+// environment for reflections: a bright studio kitchen, so steel and glaze have something to mirror
 {
   const env = new THREE.Scene();
-  env.background = new THREE.Color(0x1a130e);
-  const lamp = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 6), new THREE.MeshBasicMaterial({ color: 0xffe2b0 }));
-  lamp.position.set(3, 9, 2); env.add(lamp);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(0.2, 5, 8), new THREE.MeshBasicMaterial({ color: 0x8fa3b8 }));
-  win.position.set(-12, 4, 0); env.add(win);
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(40, 0.2, 40), new THREE.MeshBasicMaterial({ color: 0x6b4a26 }));
-  floor.position.y = -3; env.add(floor);
+  env.background = new THREE.Color(0x3a2f27);
+  const panel = (w, h, d, x, y, z, r, g, b) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) })); m.position.set(x, y, z); env.add(m); };
+  panel(9, 0.2, 9, 3, 9, 2, 2.6, 2.3, 1.9);        // warm lamp overhead
+  panel(0.2, 7, 9, -12, 5, -2, 1.7, 1.9, 2.2);     // cool window on the left
+  panel(8, 5, 0.2, 2, 4, 12, 0.8, 0.7, 0.6);       // soft fill behind the camera
+  panel(0.2, 4, 6, 12, 3, -3, 0.6, 0.45, 0.32);    // dim warm wall on the right
+  panel(40, 0.2, 40, 0, -3, 0, 0.5, 0.33, 0.17);   // wooden floor
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(env, 0.04).texture;
+  scene.environment = pm.fromScene(env, 0.035).texture;
   pm.dispose();
 }
 
-scene.add(new THREE.HemisphereLight(0xffeeda, 0x3a2613, 0.55));
+scene.add(new THREE.HemisphereLight(0xfff1df, 0x4a321c, 0.5));
 const key = new THREE.DirectionalLight(0xffdfb5, 2.6);
 key.position.set(4.5, 9, 0.5); key.target.position.set(0, 0, -3); scene.add(key.target);
 key.castShadow = true;
@@ -461,8 +464,51 @@ key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 34 });
 key.shadow.bias = -0.0004; key.shadow.normalBias = 0.025; key.shadow.radius = 5;
 scene.add(key);
-const rim = new THREE.DirectionalLight(0x9fb4d0, 0.5);
-rim.position.set(-6, 4, -5); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xb9cbe2, 0.75);
+rim.position.set(-9, 5, -4); scene.add(rim);
+
+// the kitchen behind the table: tiled wall, counter, shelf and a window; fog keeps it soft
+{
+  const K = new THREE.Group(); scene.add(K);
+  const std = (color, roughness = 0.8, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness }, o));
+  const box = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); K.add(m); return m; };
+  const tile = canvasTex(256, 256, (g, w, h) => {
+    const r = rnd(41); g.fillStyle = '#b9ad9c'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      const v = 226 + Math.floor(r() * 16); g.fillStyle = `rgb(${v},${v - 8},${v - 22})`; g.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
+      const gr = g.createLinearGradient(x * 128, y * 128, x * 128 + 128, y * 128 + 128); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(90,60,30,0.10)');
+      g.fillStyle = gr; g.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
+    }
+  }, true);
+  tile.repeat.set(22, 5);
+  const paint = std(0xd9cdb9, 0.95), woodD = std(0x4d3626, 0.7), stone = std(0xc9c0b2, 0.45), glass = std(0x9db3a6, 0.25, { envMapIntensity: 1.2 });
+  const tiles = new THREE.Mesh(new THREE.PlaneGeometry(60, 9), new THREE.MeshStandardMaterial({ map: tile, roughness: 0.35, envMapIntensity: 0.8 }));
+  tiles.position.set(0, 4.6, -19); K.add(tiles);
+  const upper = new THREE.Mesh(new THREE.PlaneGeometry(60, 14), paint); upper.position.set(0, 16, -19); K.add(upper);
+  for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(50, 32), paint); w.position.set(sx * 24, 7, 0); w.rotation.y = -sx * Math.PI / 2; K.add(w); }
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 50), std(0x3a2a1e, 0.9)); floor.rotation.x = -Math.PI / 2; floor.position.set(0, -8, 0); K.add(floor);
+  // counter with cabinets along the back wall
+  box(44, 7.8, 4.2, 0, -4.1, -16.9, woodD); box(44.4, 0.3, 4.6, 0, -0.05, -16.8, stone);
+  for (let i = -5; i <= 5; i++) box(0.08, 7.2, 0.06, i * 4, -4.2, -14.78, std(0x2f2018, 0.8));   // door gaps
+  // things on the counter
+  const cyl = (r, h, x, z, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat); m.position.set(x, 0.1 + h / 2, z); K.add(m); return m; };
+  const metal = std(0xb9b5ae, 0.3, { metalness: 0.9 }), clay = std(0xa8563a, 0.7), cream = std(0xefe6d6, 0.35);
+  cyl(1.1, 1.5, -9.5, -17, metal); cyl(0.55, 1.9, -6.6, -17.2, glass); cyl(0.5, 1.4, -5.3, -16.9, clay); cyl(0.45, 2.3, -4.2, -17.3, glass);
+  cyl(0.9, 1.1, 7.5, -17, clay); cyl(0.6, 2.6, 9.6, -17.3, cream); cyl(0.7, 0.9, 11.4, -16.8, metal);
+  box(2.6, 3.4, 0.25, 4.2, 1.8, -18.4, std(0x9a7650, 0.6)).rotation.x = -0.12;    // boards leaning on the wall
+  box(2.0, 2.6, 0.25, 5.0, 1.4, -18.0, std(0x6b4a34, 0.6)).rotation.x = -0.16;
+  const plant = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), std(0x4f7a3a, 0.9)); plant.scale.set(1, 0.85, 1); plant.position.set(-12.6, 1.7, -17); K.add(plant);
+  cyl(0.6, 0.8, -12.6, -17, clay);
+  // shelf with bowls and jars
+  box(18, 0.28, 1.7, 1.5, 8.6, -18.1, woodD);
+  for (const [x, r, h, m] of [[-6, 0.7, 0.7, cream], [-4.3, 0.7, 0.7, cream], [-2.2, 0.45, 1.6, glass], [-0.9, 0.45, 1.3, clay], [1.4, 0.9, 0.5, cream], [4.0, 0.5, 1.8, glass], [5.4, 0.5, 1.2, metal], [7.6, 0.8, 0.9, clay], [9.4, 0.4, 1.5, cream]]) cyl(r, h, x, -18.1, m).position.y = 8.74 + h / 2;
+  // window on the left wall: the daylight comes from here
+  const day = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.2, 1.08), fog: false });
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), day); pane.position.set(-23.9, 7, -6); pane.rotation.y = Math.PI / 2; K.add(pane);
+  const frame = std(0xf2ece0, 0.6);
+  box(0.25, 9.6, 0.35, -23.8, 7, -6, frame); box(0.25, 0.35, 9.6, -23.8, 7, -6, frame);
+  box(0.3, 0.4, 10, -23.8, 11.9, -6, frame); box(0.3, 0.4, 10, -23.8, 2.1, -6, frame); box(0.3, 10, 0.4, -23.8, 7, -1.2, frame); box(0.3, 10, 0.4, -23.8, 7, -10.8, frame);
+}
 
 // table
 {
@@ -1163,7 +1209,7 @@ function frame(now) {
   cam.target.lerp(cam.tTarget, k); cam.k += (cam.tK - cam.k) * k;
   if (game.state === 'menu' && !reduced) cam.tAz += dt * 0.12;
   const D = cam.dist * cam.zoom * cam.k;
-  scene.fog.near = D + 5; scene.fog.far = D + 21;
+  scene.fog.near = D + 6; scene.fog.far = D + 32;
   camera.position.set(cam.target.x + D * Math.cos(cam.el) * Math.sin(cam.az), cam.target.y + D * Math.sin(cam.el), cam.target.z + D * Math.cos(cam.el) * Math.cos(cam.az));
   camera.lookAt(cam.target);
   // pieces
@@ -1238,7 +1284,7 @@ const LIQ_Y = POT.y0 + POT.liq;
 const REST = 3.5;
 
 const potGroup = new THREE.Group(); potGroup.position.set(POT.x, 0, POT.z); potGroup.visible = false; scene.add(potGroup);
-const brothMat = new THREE.MeshStandardMaterial({ color: 0xe0a02c, transparent: true, opacity: 0.74, roughness: 0.05, envMapIntensity: 1.3, depthWrite: false });
+const brothMat = new THREE.MeshStandardMaterial({ color: 0xe0a02c, transparent: true, opacity: 0.74, roughness: 0.05, envMapIntensity: 0.7, depthWrite: false });
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.45, depthWrite: false });
 const steel = new THREE.MeshStandardMaterial({ color: 0xbdb9b2, metalness: 0.95, roughness: 0.3, envMapIntensity: 1.4, side: THREE.DoubleSide });
 const greenMat = new THREE.MeshStandardMaterial({ color: 0x4f8a2c, roughness: 0.7, side: THREE.DoubleSide });
@@ -1891,7 +1937,7 @@ $('sTaste').onclick = taste;
 }
 renderDots();
 $('boot').hidden = true;
-window.__game = { sprinkleCup, falls, showers, potPepper, camera, game, pieces, soup, VEGS, POT, CUPS, ladle, season, startSoup, toPot, serve, stirBy, pour, addSeason, taste, cutScreen, loadLevel, flipPiece, cam, LEVELS, get totalVol() { return totalVol; } };
+window.__game = { info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), sprinkleCup, falls, showers, potPepper, camera, game, pieces, soup, VEGS, POT, CUPS, ladle, season, startSoup, toPot, serve, stirBy, pour, addSeason, taste, cutScreen, loadLevel, flipPiece, cam, LEVELS, get totalVol() { return totalVol; } };
 requestAnimationFrame(frame);
 
 </script>

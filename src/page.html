@@ -138,6 +138,7 @@ button.primary:hover { filter: brightness(1.08); }
 #resRows li.guest { display: block; }
 #resRows li.guest b i { font-style: normal; color: var(--honey); letter-spacing: 1px; margin-left: 6px; }
 #resRows li.guest span { display: block; color: var(--cream); font-size: 0.9rem; }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 55%, rgba(12,7,3,.38) 100%); }
 #btnMore { display: none; }
 #app.soup #btnMore { display: block; }
 #app.soup #moreMenu { display: none; position: absolute; right: 16px; bottom: calc(100% + 6px); flex-direction: column; align-items: stretch; background: rgba(28,21,15,.96); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
@@ -155,6 +156,7 @@ button.primary:hover { filter: brightness(1.08); }
 
 <div id="app" class="menu">
   <canvas id="gl" aria-label="Konyhaasztal vágódeszkával és karalábéval"></canvas>
+  <div id="vig" aria-hidden="true"></div>
   <svg id="overlay" aria-hidden="true"><line id="guide" x1="0" y1="0" x2="0" y2="0"/></svg>
   <div id="labels" aria-hidden="true"></div>
   <div id="boot">Betöltés…</div>

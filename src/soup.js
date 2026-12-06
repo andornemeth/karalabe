@@ -11,7 +11,7 @@ const LIQ_Y = POT.y0 + POT.liq;
 const REST = 3.5;
 
 const potGroup = new THREE.Group(); potGroup.position.set(POT.x, 0, POT.z); potGroup.visible = false; scene.add(potGroup);
-const brothMat = new THREE.MeshStandardMaterial({ color: 0xe0a02c, transparent: true, opacity: 0.74, roughness: 0.05, envMapIntensity: 1.3, depthWrite: false });
+const brothMat = new THREE.MeshStandardMaterial({ color: 0xe0a02c, transparent: true, opacity: 0.74, roughness: 0.05, envMapIntensity: 0.7, depthWrite: false });
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.45, depthWrite: false });
 const steel = new THREE.MeshStandardMaterial({ color: 0xbdb9b2, metalness: 0.95, roughness: 0.3, envMapIntensity: 1.4, side: THREE.DoubleSide });
 const greenMat = new THREE.MeshStandardMaterial({ color: 0x4f8a2c, roughness: 0.7, side: THREE.DoubleSide });
