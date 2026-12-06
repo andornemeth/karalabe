@@ -13,16 +13,18 @@ let warmStrip, warmKnob;
   warmKnob.add(kb, mark); cupGroup.add(warmKnob);
   const prof = [[0, 0], [0.3, 0], [0.34, 0.04], [0.5, 0.6], [0.52, 0.62], [0.46, 0.6], [0.3, 0.06], [0, 0.06]].map(p => new THREE.Vector2(p[0], p[1]));
   const cupGeo = new THREE.LatheGeometry(prof, 40), earGeo = new THREE.TorusGeometry(0.16, 0.035, 8, 16, Math.PI);
+  const stripeGeo = new THREE.TorusGeometry(0.493, 0.012, 6, 48), stripeMat = new THREE.MeshStandardMaterial({ color: 0x23507e, roughness: 0.3 });
   [-1.95, -0.75, 0.45, 1.65].forEach((x, i) => {
     const g = new THREE.Group(); g.position.set(x, CUPS.y0, -0.05);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.2, envMapIntensity: 0.9, side: THREE.DoubleSide, emissive: 0x000000 });
+    const mat = new THREE.MeshPhysicalMaterial({ color: 0xf6f1e6, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 0.9, side: THREE.DoubleSide, emissive: 0x000000 });   // glazed porcelain
     const body = new THREE.Mesh(cupGeo, mat); body.castShadow = body.receiveShadow = true;
     const ear = new THREE.Mesh(earGeo, mat); ear.rotation.z = -Math.PI / 2; ear.position.set(0.43, 0.33, 0); ear.castShadow = true;
     const liq = new THREE.Mesh(new THREE.CircleGeometry(1, 28), brothMat); liq.rotation.x = -Math.PI / 2; liq.renderOrder = 2; liq.visible = false;
     const fat = fatEyes(0.3, 6, 51 + i, 0.5); fat.visible = false;
     const herb = flecks(0.3, 9, 61 + i, 0.75); herb.visible = false;
     const st = steamSprite(); st.userData = { t: i / 4 };
-    g.add(body, ear, liq, fat, herb, st); cupGroup.add(g);
+    const stripe = new THREE.Mesh(stripeGeo, stripeMat); stripe.rotation.x = Math.PI / 2; stripe.position.y = 0.56;
+    g.add(body, ear, liq, fat, herb, st, stripe); cupGroup.add(g);
     CUPS.list.push({ i, g, mat, body, liq, fat, herb, st, ladles: 0, shown: 0, bits: null, x: CUPS.x + x, z: CUPS.z - 0.05 });
   });
 }

@@ -13,7 +13,26 @@ const REST = 3.5;
 const potGroup = new THREE.Group(); potGroup.position.set(POT.x, 0, POT.z); potGroup.visible = false; scene.add(potGroup);
 const brothMat = new THREE.MeshStandardMaterial({ color: 0xe0a02c, transparent: true, opacity: 0.74, roughness: 0.05, envMapIntensity: 0.7, depthWrite: false });
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.45, depthWrite: false });
-const steel = new THREE.MeshStandardMaterial({ color: 0xbdb9b2, metalness: 0.95, roughness: 0.3, envMapIntensity: 1.4, side: THREE.DoubleSide });
+// living surface: slow ripples, simmer rings, darker towards the rim
+const brothU = { uT: { value: 0 } };
+brothMat.defines = { USE_UV: '' };
+brothMat.onBeforeCompile = sh => {
+  sh.uniforms.uT = brothU.uT;
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uT;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+{ float rr = length(vUv - 0.5) * 2.0; diffuseColor.rgb *= mix(1.06, 0.58, smoothstep(0.4, 1.0, rr)); diffuseColor.a = mix(diffuseColor.a, 0.94, smoothstep(0.5, 1.0, rr)); }`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec2 q = vUv * 14.0; float rr = length(vUv - 0.5) * 2.0;
+  vec2 w = vec2(sin(q.y * 1.7 + uT * 1.3) + sin((q.x + q.y) * 1.1 - uT * 0.9), cos(q.x * 1.5 - uT * 1.1) + sin((q.x - q.y) * 1.3 + uT * 0.7));
+  w += normalize(vUv - 0.5 + 1e-4) * sin(rr * 46.0 - uT * 4.0) * 0.7 * smoothstep(0.0, 0.3, rr);
+  normal = normalize(normal + vec3(w, 0.0) * 0.04); }`);
+};
+brothMat.customProgramCacheKey = () => 'broth';
+const murkMat = new THREE.MeshBasicMaterial({ color: 0xc98a22, transparent: true, opacity: 0.3, depthWrite: false });   // layers of broth: deeper pieces fade
+const brushed = canvasTex(64, 256, (g, w, h) => { const r = rnd(71); g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { const v = 90 + Math.floor(r() * 80); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, r() * h, w, 0.6 + r() * 1.4); } }, true);
+brushed.repeat.set(1, 5);
+const steel = new THREE.MeshStandardMaterial({ color: 0xaeb4bc, metalness: 1, roughness: 0.34, bumpMap: brushed, bumpScale: 0.55, envMapIntensity: 1.25, side: THREE.DoubleSide });
 const greenMat = new THREE.MeshStandardMaterial({ color: 0x4f8a2c, roughness: 0.7, side: THREE.DoubleSide });
 function fatEyes(radius, n, seed, size = 1) { // the little golden discs that float on a clear soup
   const g = new THREE.Group(), r = rnd(seed);
@@ -46,12 +65,16 @@ let potMesh, liquid, eyes, glow;
   }
   liquid = new THREE.Mesh(new THREE.CircleGeometry(R - 0.07, 64), brothMat);
   liquid.rotation.x = -Math.PI / 2; liquid.position.y = LIQ_Y; liquid.renderOrder = 2; potGroup.add(liquid);
+  for (const d of [0.1, 0.2, 0.3]) { const m = new THREE.Mesh(new THREE.CircleGeometry(R - 0.08, 48), murkMat); m.rotation.x = -Math.PI / 2; m.position.y = LIQ_Y - d; m.renderOrder = 1; potGroup.add(m); }
   eyes = fatEyes(R - 0.3, 34, 41); eyes.position.y = LIQ_Y + 0.004; potGroup.add(eyes);
   // induction hob under the pot
   const hob = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.2, 4.9), new THREE.MeshStandardMaterial({ color: 0x121416, roughness: 0.12, envMapIntensity: 1.2 }));
   hob.position.y = POT.y0 - 0.1; hob.receiveShadow = true; hob.castShadow = true; potGroup.add(hob);
   glow = new THREE.Mesh(new THREE.RingGeometry(R + 0.08, R + 0.17, 64), new THREE.MeshBasicMaterial({ color: 0xff5a1f }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = POT.y0 + 0.004; potGroup.add(glow);
+  const RO = R + 1.0, haloTex = canvasTex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2), k = (R + 0.12) / RO; gr.addColorStop(0, 'rgba(255,90,30,0)'); gr.addColorStop(k - 0.12, 'rgba(255,90,30,0)'); gr.addColorStop(k, 'rgba(255,120,50,0.85)'); gr.addColorStop(Math.min(1, k + 0.2), 'rgba(255,80,20,0.18)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(RO * 2, RO * 2), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.position.z = 0.003; glow.add(halo);
 }
 // bubbles on the surface
 const NB = 36, bubPos = new Float32Array(NB * 3), bubLife = new Float32Array(NB);
@@ -282,7 +305,7 @@ function soupUpdate(dt, now) {
     soup.t += cdt; soup.sed = Math.min(1, soup.sed + cdt / 30);
     if (soup.sed >= 1) soup.burn += cdt;
   }
-  seasonUpdate(landed ? cdt : 0, after); fallsUpdate(dt);
+  seasonUpdate(landed ? cdt : 0, after); fallsUpdate(dt); brothU.uT.value = now * 0.001 * (cooking ? 1 : 0.35);
   cupsUpdate(dt);
   if (soup.phase === 'rest') { soup.restT += dt; if (soup.restT >= REST) finishSoup(); }
   // bubbles and steam

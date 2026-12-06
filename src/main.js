@@ -38,7 +38,7 @@ function canvasTex(w, h, draw, repeat) {
   panel(0.2, 7, 9, -12, 5, -2, 1.7, 1.9, 2.2);     // cool window on the left
   panel(8, 5, 0.2, 2, 4, 12, 0.8, 0.7, 0.6);       // soft fill behind the camera
   panel(0.2, 4, 6, 12, 3, -3, 0.6, 0.45, 0.32);    // dim warm wall on the right
-  panel(40, 0.2, 40, 0, -3, 0, 0.5, 0.33, 0.17);   // wooden floor
+  panel(40, 0.2, 40, 0, -3, 0, 0.26, 0.2, 0.15);   // wooden floor
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(env, 0.035).texture;
   pm.dispose();
@@ -114,7 +114,7 @@ rim.position.set(-9, 5, -4); scene.add(rim);
   }, true);
   tex.repeat.set(3, 3);
   const table = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 0.5, 96),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, envMapIntensity: 0.5 }));
+    new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 0.7, roughness: 0.5, envMapIntensity: 0.35 }));
   table.position.y = -BOARD.h - 0.25; table.receiveShadow = true; scene.add(table);
 }
 // cutting board: glued strips of light and dark wood, as in the photos
@@ -141,7 +141,7 @@ rim.position.set(-9, 5, -4); scene.add(rim);
     }
   });
   const side = new THREE.MeshStandardMaterial({ color: 0x6f5642, roughness: 0.6 });
-  const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, envMapIntensity: 0.35 });
+  const top = new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 0.9, roughness: 0.46, envMapIntensity: 0.55 });   // oiled wood
   const board = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w, BOARD.h, BOARD.d), [side, side, top, side, side, side]);
   board.position.y = -BOARD.h / 2; board.receiveShadow = true; board.castShadow = true; scene.add(board);
   const tab = new THREE.Mesh(new THREE.BoxGeometry(0.9, BOARD.h, 1.0), side);
@@ -189,7 +189,7 @@ const fleshTex = canvasTex(256, 256, (g, w, h) => {
 }, true);
 // cut surface: colour runs from the core to the edge, with a thin rim under the skin (aS = 1 on the skin)
 function fleshMaterial(inner, outer, rim, r0, tint) {
-  const m = new THREE.MeshStandardMaterial({ map: fleshTex, color: tint, roughness: 0.38, envMapIntensity: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ map: fleshTex, color: tint, roughness: 0.24, envMapIntensity: 0.85 });   // a freshly cut face is wet
   const U = { uIn: { value: new THREE.Color(inner) }, uOut: { value: new THREE.Color(outer) }, uRim: { value: new THREE.Color(rim) }, uR0: { value: r0 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -228,7 +228,7 @@ const MATS = {};
 function makeMats(id, tex, rough, inner, outer, rim, r0) {
   const tints = [0xffffff, 0xffe9b8, 0xb9a47c];
   MATS[id] = {
-    skin: tints.map(t => new THREE.MeshStandardMaterial({ map: tex, color: t, roughness: rough, envMapIntensity: 0.55 })),
+    skin: tints.map(t => new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 0.6, color: t, roughness: rough, envMapIntensity: 0.55 })),
     flesh: tints.map(t => fleshMaterial(inner, outer, rim, r0, t)),
   };
 }
@@ -430,12 +430,13 @@ const knife = new THREE.Group();
   s.quadraticCurveTo(1.3, -0.16, 0.7, -0.17); s.lineTo(-0.1, -0.17); s.closePath();
   const bladeG = new THREE.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.012, bevelSegments: 1 });
   bladeG.translate(0, 0, -0.011);
-  const blade = new THREE.Mesh(bladeG, new THREE.MeshStandardMaterial({ color: 0x4a4346, metalness: 0.95, roughness: 0.28, envMapIntensity: 1.6 }));
+  const blade = new THREE.Mesh(bladeG, new THREE.MeshStandardMaterial({ color: 0xd6d8dc, metalness: 1, roughness: 0.2, envMapIntensity: 1.15 }));
   blade.castShadow = true; knife.add(blade);
-  const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.9, 6, 12), new THREE.MeshStandardMaterial({ color: 0x2b1b16, roughness: 0.55 }));
+  const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.9, 6, 12), new THREE.MeshStandardMaterial({ color: 0x40271a, roughness: 0.42, envMapIntensity: 0.7 }));
   handle.rotation.z = Math.PI / 2; handle.scale.set(1.25, 1, 0.62); handle.position.set(-0.62, -0.02, 0); handle.castShadow = true; knife.add(handle);
   const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.1), new THREE.MeshStandardMaterial({ color: 0xb9b3ac, metalness: 1, roughness: 0.3 }));
   bolster.position.set(-0.1, -0.01, 0); knife.add(bolster);
+  for (const x of [-0.36, -0.64, -0.92]) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.135, 12), bolster.material); rv.rotation.x = Math.PI / 2; rv.position.set(x, -0.02, 0); knife.add(rv); }
   scene.add(knife);
 }
 const KREST = { p: new V3(2.75, 0.035, -1.2), q: new Q4().setFromEuler(new THREE.Euler(-Math.PI / 2, -1.9, 0, 'YXZ')) };
